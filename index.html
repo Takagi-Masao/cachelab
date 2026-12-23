@@ -1,0 +1,1851 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="CacheLab：面向计算机组成原理的 Cache 地址映射与替换策略交互实验室。单页离线运行，无需安装依赖。">
+<title>CacheLab · Cache 地址映射与替换策略实验室</title>
+<style>
+  :root {
+    --paper: #f1ede4;
+    --paper-deep: #e7dfd1;
+    --card: #fffdf8;
+    --card-soft: #f8f3e8;
+    --ink: #172621;
+    --ink-2: #3e4f48;
+    --muted: #748077;
+    --line: rgba(23, 38, 33, .12);
+    --line-strong: rgba(23, 38, 33, .22);
+    --teal: #135e56;
+    --teal-2: #0c7467;
+    --teal-soft: #dcefe9;
+    --green: #1d7753;
+    --green-soft: #e3f2e9;
+    --green-line: rgba(29, 119, 83, .30);
+    --rust: #b85431;
+    --rust-soft: #fbe9dc;
+    --rust-line: rgba(184, 84, 49, .28);
+    --amber: #f0b35e;
+    --amber-soft: #fbefd5;
+    --amber-line: #ead5aa;
+    --tag-bg: #fbf0d4;
+    --index-bg: #dff2ed;
+    --offset-bg: #fbe7e1;
+    --hero: #0e2420;
+    --font-sans: "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", sans-serif;
+    --font-mono: "Cascadia Code", "Cascadia Mono", "JetBrains Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --radius: 24px;
+    --shadow: 0 28px 70px -42px rgba(18, 37, 31, .45), inset 0 1px 0 rgba(255, 255, 255, .75);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-width: 320px;
+    color: var(--ink);
+    background-color: var(--paper);
+    background-image: radial-gradient(rgba(23, 38, 33, .055) .8px, transparent .8px);
+    background-size: 20px 20px;
+    font-family: var(--font-sans);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1, h2, h3, p { margin-top: 0; }
+  button, input, textarea { font: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  code {
+    font-family: var(--font-mono);
+    font-size: .94em;
+    background: #f0e9dc;
+    border-radius: 4px;
+    padding: 1px 4px;
+  }
+  ::selection { background: #f3cd87; color: #1c2a25; }
+  :focus-visible { outline: 3px solid #e6a83f; outline-offset: 2px; border-radius: 6px; }
+  [hidden] { display: none !important; }
+  .wrap { width: min(1280px, calc(100% - 48px)); margin-inline: auto; }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .sr-only {
+    position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  }
+  .skip-link {
+    position: absolute; left: 16px; top: -80px; z-index: 50;
+    padding: 10px 16px; border-radius: 10px; background: var(--amber); color: var(--ink);
+    font-weight: 700; text-decoration: none;
+  }
+  .skip-link:focus { top: 12px; }
+  .noscript { padding: 14px 18px; background: #fff0d8; border-bottom: 1px solid var(--amber-line); color: #6f4a18; font-size: 13px; }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    position: relative; overflow: hidden; color: #f8f2e4;
+    padding: 25px 0 88px;
+    background:
+      radial-gradient(860px 460px at 87% 5%, rgba(240, 179, 94, .19), transparent 62%),
+      radial-gradient(760px 480px at 88% 100%, rgba(70, 146, 125, .32), transparent 65%),
+      linear-gradient(135deg, #0d211d 0%, #113029 50%, #183b31 100%);
+    border-radius: 0 0 44px 44px;
+  }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(rgba(250, 244, 229, .055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(250, 244, 229, .055) 1px, transparent 1px);
+    background-size: 52px 52px;
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .8), transparent 93%);
+    mask-image: linear-gradient(to bottom, rgba(0, 0, 0, .8), transparent 93%);
+  }
+  .hero::after {
+    content: ""; position: absolute; width: 540px; height: 540px; right: -170px; top: -250px;
+    border-radius: 50%; border: 1px solid rgba(240, 179, 94, .16); pointer-events: none;
+    box-shadow: 0 0 0 72px rgba(240, 179, 94, .035), 0 0 0 144px rgba(240, 179, 94, .025);
+  }
+  .hero > .wrap { position: relative; z-index: 1; }
+  .hero__top { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+  .wordmark { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .wordmark__glyph {
+    display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none;
+    border-radius: 9px; background: var(--amber); color: #182a24;
+    font-family: var(--font-mono); font-weight: 800; font-size: 15px;
+  }
+  .wordmark__name { font-family: var(--font-mono); font-weight: 800; font-size: 13px; letter-spacing: .17em; color: #fff8e8; white-space: nowrap; }
+  .wordmark__name span { color: var(--amber); }
+  .wordmark__sub { font-size: 11px; letter-spacing: .08em; color: rgba(248, 242, 228, .55); white-space: nowrap; margin-left: 4px; }
+  .wordmark__bar { width: 1px; height: 14px; background: rgba(248, 242, 228, .25); margin: 0 3px; }
+  .hero__tag { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .16em; color: rgba(248, 242, 228, .52); white-space: nowrap; }
+  .hero__main { display: grid; grid-template-columns: minmax(0, 1.27fr) minmax(310px, .73fr); gap: 56px; align-items: end; padding-top: 40px; }
+  .hero__eyebrow { margin: 0 0 14px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: .18em; color: #e6b76a; }
+  .hero h1 {
+    margin: 0 0 18px; font-size: clamp(40px, 4.9vw, 68px); font-weight: 800;
+    line-height: 1.09; letter-spacing: -.045em; color: #fffaf0;
+  }
+  .hero h1 em { font-style: normal; color: var(--amber); }
+  .hero__lede { max-width: 610px; margin: 0; font-size: 15.5px; line-height: 1.85; color: rgba(248, 242, 228, .75); }
+  .hero__chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+  .hero__chips span {
+    display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 999px;
+    border: 1px solid rgba(248, 242, 228, .15); background: rgba(248, 242, 228, .045);
+    font-size: 11.5px; color: rgba(248, 242, 228, .72); white-space: nowrap;
+  }
+  .hero__board {
+    padding: 19px 20px 15px; border-radius: 22px;
+    background: rgba(248, 242, 228, .065); border: 1px solid rgba(248, 242, 228, .15);
+    box-shadow: 0 24px 54px -32px rgba(0, 0, 0, .58);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  .hero__board-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 9px; font-size: 11px; letter-spacing: .07em; color: rgba(248, 242, 228, .55); }
+  .hero__board-head .mono { font-size: 10px; letter-spacing: .15em; color: rgba(248, 242, 228, .4); }
+  .question-row { display: flex; align-items: center; gap: 12px; padding: 12px 2px; border-top: 1px solid rgba(248, 242, 228, .1); }
+  .question-row__num { width: 20px; flex: none; font-family: var(--font-mono); font-size: 10px; color: rgba(248, 242, 228, .38); }
+  .question-row__body { flex: 1; min-width: 0; }
+  .question-row__name { font-family: var(--font-mono); font-size: 15px; font-weight: 700; letter-spacing: .09em; line-height: 1.3; }
+  .question-row__name span { margin-left: 6px; font-family: var(--font-sans); font-size: 11px; font-weight: 500; letter-spacing: 0; color: rgba(248, 242, 228, .48); }
+  .question-row p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.55; color: rgba(248, 242, 228, .70); }
+  .question-row__arrow { font-family: var(--font-mono); font-size: 16px; color: rgba(248, 242, 228, .28); }
+  .question-row--tag .question-row__name { color: #f3bf66; }
+  .question-row--index .question-row__name { color: #82d5c6; }
+  .question-row--offset .question-row__name { color: #f1aea5; }
+  .hero__board-foot { display: flex; align-items: center; gap: 8px; margin-top: 2px; padding-top: 11px; border-top: 1px solid rgba(248, 242, 228, .1); font-size: 10.5px; color: rgba(248, 242, 228, .52); }
+  .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: #8ed6a8; box-shadow: 0 0 0 4px rgba(142, 214, 168, .12); flex: none; }
+
+  /* ---------- Layout and panels ---------- */
+  .main { position: relative; z-index: 2; margin-top: -48px; padding-bottom: 36px; display: flex; flex-direction: column; gap: 20px; }
+  .panel {
+    position: relative; min-width: 0; padding: 24px 26px 25px;
+    background: linear-gradient(180deg, rgba(255, 254, 249, .99), rgba(255, 252, 244, .99));
+    border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
+  }
+  .panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; margin-bottom: 18px; }
+  .panel__title { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .index-chip {
+    display: inline-grid; place-items: center; flex: none; width: 37px; height: 37px; border-radius: 12px;
+    background: var(--ink); color: #f8efdd; font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; letter-spacing: .01em;
+  }
+  .eyebrow-small { margin: 0 0 2px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: .16em; color: #8b9389; line-height: 1.3; }
+  .panel h2 { margin: 0; font-size: 19px; line-height: 1.25; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+  .panel__note { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px;
+    border: 1px solid var(--line); background: #f7f2e8; color: var(--ink-2);
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+
+  /* ---------- Settings ---------- */
+  .settings { padding-bottom: 19px; }
+  .settings .panel__head { margin-bottom: 17px; }
+  .settings__grid { display: grid; grid-template-columns: 1fr 1fr 1.35fr .95fr; gap: 20px; align-items: start; }
+  .field { min-width: 0; }
+  .field__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .field__label { font-size: 13px; font-weight: 700; color: var(--ink); letter-spacing: .01em; }
+  .field__en { font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: .12em; color: #92988d; }
+  .seg { display: flex; gap: 2px; padding: 3px; min-height: 42px; border-radius: 12px; background: #eee8db; border: 1px solid rgba(23, 38, 33, .07); }
+  .seg__btn {
+    flex: 1 1 0; min-width: 0; padding: 5px 6px; border: 0; border-radius: 9px;
+    background: transparent; color: var(--ink-2); font-size: 12.5px; font-weight: 600; line-height: 1.3; white-space: nowrap;
+    transition: background .16s ease, color .16s ease, box-shadow .16s ease;
+  }
+  .seg__btn:hover:not(:disabled) { background: rgba(255, 253, 247, .88); color: var(--ink); }
+  .seg__btn[aria-checked="true"] { background: var(--ink); color: #fff9ee; box-shadow: 0 4px 10px -5px rgba(23, 38, 33, .55); }
+  .seg__btn:disabled { opacity: .32; cursor: not-allowed; }
+  .layout-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px 14px; margin-top: 19px; padding-top: 15px; border-top: 1px dashed var(--line-strong); font-size: 12px; }
+  .layout-bar__label { display: inline-flex; align-items: center; gap: 7px; color: var(--ink-2); font-weight: 700; white-space: nowrap; }
+  .layout-bar__label .mono { font-size: 9.5px; font-weight: 600; letter-spacing: .13em; color: #92988d; }
+  .layout-bar__formula { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+  .layout-bar__plus { color: #a59f90; font-weight: 700; font-family: var(--font-mono); }
+  .bit-pill { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 8px; border-radius: 7px; font-family: var(--font-mono); font-size: 11px; font-weight: 700; line-height: 1.55; white-space: nowrap; }
+  .bit-pill--tag { background: var(--tag-bg); color: #7a5318; }
+  .bit-pill--index { background: var(--index-bg); color: #0d6357; }
+  .bit-pill--offset { background: var(--offset-bg); color: #8a463b; }
+  .layout-bar__counts { margin-left: auto; font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .layout-bar__counts strong { font-family: var(--font-mono); font-weight: 700; color: var(--ink-2); }
+  .layout-bar__notice { flex-basis: 100%; padding: 7px 10px; border-radius: 8px; background: #fff1d7; color: #7d571c; font-size: 11.5px; line-height: 1.5; }
+
+  /* ---------- Workbench: trace + current access ---------- */
+  .workbench { display: grid; grid-template-columns: minmax(320px, 380px) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+  .trace-panel, .access-panel { display: flex; flex-direction: column; }
+  .trace-panel .panel__head { margin-bottom: 14px; }
+  .trace-input {
+    display: block; width: 100%; min-height: 112px; resize: vertical;
+    padding: 13px 15px; border-radius: 14px; border: 1.5px solid var(--line);
+    background: #f8f4ea; color: var(--ink); outline: none;
+    font-family: var(--font-mono); font-size: 13.5px; line-height: 1.78; letter-spacing: .005em;
+    transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
+  }
+  .trace-input::placeholder { color: #a4aa9f; }
+  .trace-input:hover { border-color: var(--line-strong); }
+  .trace-input:focus { border-color: var(--teal-2); background: #fffdf7; box-shadow: 0 0 0 3px rgba(12, 116, 103, .11); }
+  .trace-input[aria-invalid="true"] { border-color: #b85431; background: #fff9f3; box-shadow: 0 0 0 3px rgba(184, 84, 49, .09); }
+  .trace-error { margin-top: 8px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--rust-line); background: #fff1e7; color: #843a1f; font-size: 12px; line-height: 1.55; }
+  .trace-meta { display: flex; align-items: flex-start; gap: 7px; min-height: 19px; margin-top: 9px; font-size: 11.5px; line-height: 1.55; color: var(--muted); }
+  .trace-dot { flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(29, 119, 83, .09); }
+  .trace-dot.is-dirty { background: #bf8530; box-shadow: 0 0 0 3px rgba(191, 133, 48, .12); }
+  .trace-actions { display: flex; gap: 8px; margin-top: 11px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px;
+    padding: 0 14px; border: 1px solid transparent; border-radius: 11px;
+    font-size: 12.5px; font-weight: 700; text-decoration: none; white-space: nowrap;
+    transition: transform .14s ease, background .14s ease, box-shadow .14s ease, border-color .14s ease;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(0); }
+  .btn--primary { background: var(--teal); color: #fbf5e8; box-shadow: 0 9px 18px -12px rgba(15, 92, 85, .85); }
+  .btn--primary:hover:not(:disabled) { background: #0c6a60; }
+  .btn__key { font-family: var(--font-mono); font-size: 9.5px; font-weight: 500; padding: 2px 5px; border-radius: 4px; background: rgba(255, 255, 255, .13); color: rgba(255, 255, 255, .78); }
+  .presets-head { display: flex; align-items: center; gap: 9px; margin: 14px 0 8px; font-size: 11px; font-weight: 600; color: var(--muted); }
+  .presets-head .rule { flex: 1; height: 1px; background: var(--line); }
+  .presets-head__en { font-family: var(--font-mono); font-size: 8.5px; font-weight: 500; letter-spacing: .13em; color: #9a9f94; }
+  .presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .preset {
+    display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 35px; padding: 6px 9px;
+    border: 1px solid var(--line); border-radius: 10px; background: #fbf8f1; color: var(--ink-2);
+    font-size: 11.5px; font-weight: 600; text-align: left; line-height: 1.35;
+    transition: border-color .14s ease, background .14s ease, color .14s ease;
+  }
+  .preset::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: #c8c2b5; transition: background .14s ease; }
+  .preset:hover { border-color: var(--line-strong); background: #fffdf8; color: var(--ink); }
+  .preset[aria-pressed="true"] { border-color: var(--teal); background: var(--teal-soft); color: var(--teal); }
+  .preset[aria-pressed="true"]::before { background: var(--teal); }
+  .preset:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .preset-hint { min-height: 37px; margin: 10px 0 0; padding-left: 10px; border-left: 2px solid var(--amber); color: var(--ink-2); font-size: 11.5px; line-height: 1.6; }
+  .input-hint { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 10.5px; line-height: 1.7; color: var(--muted); }
+
+  .access-panel .panel__head { margin-bottom: 13px; align-items: center; }
+  .transport { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .step-counter { display: inline-flex; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 9px; background: #f1ebde; color: var(--ink-2); font-family: var(--font-mono); font-size: 11px; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+  .ctl {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 34px; padding: 0 10px;
+    border: 1px solid var(--line); border-radius: 9px; background: #fbf8f1; color: var(--ink-2);
+    font-size: 11.5px; font-weight: 600; line-height: 1; white-space: nowrap;
+    transition: background .14s ease, border-color .14s ease, color .14s ease, transform .14s ease;
+  }
+  .ctl:hover:not(:disabled) { background: #fff; border-color: var(--line-strong); color: var(--ink); transform: translateY(-1px); }
+  .ctl:active:not(:disabled) { transform: translateY(0); }
+  .ctl:disabled { opacity: .36; }
+  .ctl--primary { background: var(--ink); border-color: var(--ink); color: #fff9ed; padding-inline: 13px; }
+  .ctl--primary:hover:not(:disabled) { background: #253b34; border-color: #253b34; color: #fff9ed; }
+  .ctl--auto[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: #34230f; }
+  .step-track { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 17px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 12px; background: #f8f4ea; }
+  .step-dot {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 27px; height: 27px; padding: 0 5px;
+    border: 1px solid transparent; border-radius: 8px; background: #ede7da; color: var(--ink-2);
+    font-family: var(--font-mono); font-size: 10px; font-weight: 700; line-height: 1;
+    transition: transform .14s ease, box-shadow .14s ease, opacity .14s ease, border-color .14s ease;
+  }
+  .step-dot.is-hit { background: var(--green-soft); color: var(--green); border-color: rgba(29, 119, 83, .18); }
+  .step-dot.is-miss { background: var(--rust-soft); color: var(--rust); border-color: rgba(184, 84, 49, .16); }
+  .step-dot.is-future { opacity: .42; }
+  .step-dot:hover { opacity: 1; transform: translateY(-1px); border-color: var(--line-strong); }
+  .step-dot.is-current { opacity: 1; box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink); }
+  .access-headline { display: grid; grid-template-columns: minmax(190px, .58fr) minmax(0, 1.42fr); gap: 18px; align-items: stretch; margin-bottom: 16px; }
+  .access-address { min-width: 0; padding: 2px 0 0 4px; }
+  .access-address__line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; }
+  .access-address__hex { font-family: var(--font-mono); font-size: clamp(42px, 4.4vw, 58px); font-weight: 700; line-height: 1.05; letter-spacing: -.05em; color: var(--ink); }
+  .access-address__dec { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .access-address__bin { margin-top: 5px; font-size: 18px; font-weight: 600; letter-spacing: .12em; color: var(--ink-2); white-space: nowrap; }
+  .outcome {
+    position: relative; min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center;
+    padding: 13px 17px 14px; border: 1px solid var(--line); border-radius: 16px; background: #f7f2e8;
+    transition: background .2s ease, border-color .2s ease;
+  }
+  .outcome::after { content: ""; position: absolute; right: -24px; top: -28px; width: 116px; height: 116px; border-radius: 50%; background: rgba(23, 38, 33, .03); pointer-events: none; }
+  .outcome[data-tone="hit"] { background: var(--green-soft); border-color: var(--green-line); }
+  .outcome[data-tone="miss"] { background: var(--rust-soft); border-color: var(--rust-line); }
+  .outcome__top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+  .outcome__label { font-family: var(--font-mono); font-size: 11.5px; font-weight: 800; letter-spacing: .11em; color: var(--ink-2); text-transform: uppercase; }
+  .outcome[data-tone="hit"] .outcome__label { color: var(--green); }
+  .outcome[data-tone="miss"] .outcome__label { color: var(--rust); }
+  .outcome__glyph { position: relative; z-index: 1; font-family: var(--font-mono); font-size: 22px; font-weight: 700; line-height: 1; color: #8e958a; }
+  .outcome[data-tone="hit"] .outcome__glyph { color: var(--green); }
+  .outcome[data-tone="miss"] .outcome__glyph { color: var(--rust); }
+  .outcome__text { position: relative; z-index: 1; margin: 0; color: var(--ink-2); font-size: 13px; line-height: 1.75; }
+  .outcome__text strong { color: var(--ink); font-weight: 700; }
+  .outcome__text .mono { font-size: 12px; font-weight: 700; color: var(--ink); }
+  .bit-anatomy { display: flex; align-items: stretch; gap: 8px; }
+  .bit-field { display: flex; flex-direction: column; min-width: 0; padding: 11px 14px 10px; border: 1px solid transparent; border-radius: 14px; }
+  .bit-field--tag { background: var(--tag-bg); border-color: rgba(154, 110, 35, .18); }
+  .bit-field--index { background: var(--index-bg); border-color: rgba(13, 99, 87, .15); }
+  .bit-field--offset { background: var(--offset-bg); border-color: rgba(138, 70, 59, .15); }
+  .bit-field__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; letter-spacing: .12em; }
+  .bit-field--tag .bit-field__top { color: #855a1c; }
+  .bit-field--index .bit-field__top { color: #0e6256; }
+  .bit-field--offset .bit-field__top { color: #85463b; }
+  .bit-field__bits { margin: 1px 0 2px; font-family: var(--font-mono); font-size: clamp(21px, 2.3vw, 30px); font-weight: 700; line-height: 1.26; letter-spacing: .14em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bit-field__foot { display: flex; justify-content: space-between; gap: 8px; color: rgba(23, 38, 33, .62); font-size: 10px; line-height: 1.45; white-space: nowrap; overflow: hidden; }
+  .bit-field__foot strong { font-family: var(--font-mono); font-weight: 700; color: var(--ink-2); }
+  .access-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: auto; padding-top: 13px; font-size: 10.5px; color: var(--muted); }
+  .foot-pill { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .field-dot { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+  .field-dot--tag { background: #e4ae4d; }
+  .field-dot--index { background: #69bdad; }
+  .field-dot--offset { background: #de9389; }
+  .access-foot__note { margin-left: auto; color: #8e9388; text-align: right; }
+
+  /* ---------- Insight: cache state + ledger ---------- */
+  .insight-row { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 20px; align-items: start; }
+  .state-panel { padding-bottom: 21px; }
+  .state-panel .panel__head { margin-bottom: 14px; align-items: center; }
+  .state-caption { margin-left: 2px; display: inline-flex; align-items: center; min-height: 25px; padding: 0 8px; border-radius: 7px; background: #f2ecdf; color: var(--ink-2); font-family: var(--font-mono); font-size: 10px; font-weight: 700; letter-spacing: .01em; white-space: nowrap; }
+  .legend { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 13px; color: var(--muted); font-size: 11px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .legend-dot--hit { background: var(--green); }
+  .legend-dot--load { background: #b06b24; }
+  .legend-dot--empty { background: transparent; border: 1.5px dashed #9ca193; }
+  .cache-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .cache-grid.is-single { grid-template-columns: minmax(0, 580px); }
+  .cache-set { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 11px 11px 9px; border: 1px solid var(--line); border-radius: 15px; background: #f8f4ea; }
+  .cache-set__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
+  .cache-set__name { color: var(--ink); font-size: 11px; font-weight: 800; letter-spacing: .05em; }
+  .cache-set__idx { padding: 1px 5px; border-radius: 5px; background: #ece5d7; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
+  .cache-set__valid { margin-left: auto; white-space: nowrap; }
+  .ways { display: flex; flex-direction: column; gap: 5px; }
+  .way { display: grid; grid-template-columns: 23px minmax(0, 1fr); column-gap: 7px; align-items: start; min-height: 52px; padding: 7px 8px; border: 1.5px solid transparent; border-radius: 10px; background: #efe9dc; }
+  .way__id { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-top: 1px; border-radius: 6px; background: #e3dbcb; color: #7d8176; font-family: var(--font-mono); font-size: 9px; font-weight: 700; line-height: 1; }
+  .way__main { min-width: 0; }
+  .way__line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 4px; min-width: 0; }
+  .way__tag { display: inline-flex; align-items: baseline; gap: 5px; min-width: 0; }
+  .way__tag-label { font-family: var(--font-mono); font-size: 8px; font-weight: 700; letter-spacing: .09em; color: #8b8e81; }
+  .way__tag-bits { font-family: var(--font-mono); font-size: 22px; font-weight: 700; line-height: 1.12; letter-spacing: .04em; color: var(--ink); }
+  .way__range { margin-top: 1px; font-family: var(--font-mono); font-size: 9.5px; color: var(--muted); white-space: nowrap; }
+  .way__badge { display: inline-flex; align-items: center; padding: 2px 6px; border-radius: 999px; background: #fff; font-size: 9.5px; font-weight: 700; line-height: 1.45; white-space: nowrap; }
+  .way__badge--hit { color: var(--green); }
+  .way__badge--load { color: #8c5c1d; }
+  .way.is-empty { align-items: center; min-height: 52px; background: transparent; border: 1.5px dashed rgba(23, 38, 33, .16); }
+  .way.is-empty .way__id { margin-top: 0; background: #eee8dc; color: #b3ab9c; }
+  .way__empty { display: flex; align-items: center; gap: 6px; color: #a1998a; font-size: 11px; letter-spacing: .03em; }
+  .way.is-hit { background: var(--green-soft); border-color: var(--green-line); }
+  .way.is-hit .way__id { background: var(--green); color: #fff; }
+  .way.is-loaded { background: #fff0d8; border-color: #dfbb80; }
+  .way.is-loaded .way__id { background: #b06b24; color: #fff; }
+  .set-queue { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; border-top: 1px dashed rgba(23, 38, 33, .12); color: #8a8e81; font-size: 9.5px; line-height: 1.4; white-space: nowrap; }
+  .set-queue__seq { font-family: var(--font-mono); font-size: 10px; font-weight: 700; color: var(--ink-2); letter-spacing: .01em; }
+  .cache-rule { margin: 14px 0 0; color: var(--muted); font-size: 11px; line-height: 1.65; }
+  .cache-rule span { color: #8a8e81; }
+
+  .ledger-panel { display: flex; flex-direction: column; padding-bottom: 19px; }
+  .ledger-panel .panel__head { margin-bottom: 3px; align-items: center; }
+  .ledger-scope { padding: 4px 8px; border-radius: 7px; background: #f2ecdf; color: var(--muted); font-size: 10px; white-space: nowrap; }
+  .ledger { display: flex; flex-direction: column; flex: 1; }
+  .metric { padding: 13px 0 11px; border-top: 1px solid var(--line); }
+  .ledger > .metric:first-child { border-top: 0; }
+  .metric__top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .metric__label { color: var(--ink-2); font-size: 12px; font-weight: 700; }
+  .metric__en { font-family: var(--font-mono); font-size: 8.5px; font-weight: 600; letter-spacing: .12em; color: #979c91; white-space: nowrap; }
+  .metric__value { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; font-family: var(--font-mono); font-size: 27px; font-weight: 700; line-height: 1.25; color: var(--ink); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+  .metric__value small { font-family: var(--font-sans); font-size: 11px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .bar { height: 5px; margin-top: 6px; overflow: hidden; border-radius: 999px; background: #ece6d9; }
+  .bar > i { display: block; width: 0%; height: 100%; border-radius: inherit; background: var(--teal); transition: width .25s ease; }
+  .metric-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-top: 1px solid var(--line); }
+  .metric-pair .metric { padding: 13px 0 11px; border-top: 0; }
+  .metric--hit .metric__label { color: var(--green); }
+  .metric--hit .metric__value { color: var(--green); }
+  .metric--miss .metric__label { color: var(--rust); }
+  .metric--miss .metric__value { color: var(--rust); }
+  .metric--rate .metric__value { color: var(--teal); }
+  .bar--rate > i { background: linear-gradient(90deg, #1e8a70, #62bda4); }
+  .metric--amat { padding-bottom: 4px; }
+  .metric--amat .metric__value { color: var(--ink); }
+  .amat-formula { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin: 5px 0 0; color: var(--muted); font-size: 10.5px; line-height: 1.7; }
+  .amat-formula input {
+    width: 55px; height: 29px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 7px;
+    background: #fbf8f1; color: var(--ink); font-family: var(--font-mono); font-size: 11.5px; font-weight: 700; text-align: center;
+  }
+  .amat-formula input:focus { outline: none; border-color: var(--teal-2); box-shadow: 0 0 0 3px rgba(12, 116, 103, .11); }
+  .ledger-note { margin: auto 0 0; padding-top: 10px; border-top: 1px dashed var(--line); color: #8c9186; font-size: 10px; line-height: 1.65; }
+
+  /* ---------- History ---------- */
+  .history-panel .panel__head { margin-bottom: 14px; align-items: center; }
+  .history-hint { color: var(--muted); font-size: 11px; }
+  .table-wrap { max-height: 348px; overflow: auto; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+  .history-table { width: 100%; min-width: 830px; border-collapse: collapse; font-size: 12px; }
+  .history-table thead th {
+    position: sticky; top: 0; z-index: 1; padding: 10px 12px; text-align: left; white-space: nowrap;
+    background: #f4efe4; color: #7c8378; border-bottom: 1px solid var(--line);
+    font-size: 10px; font-weight: 700; letter-spacing: .07em;
+  }
+  .history-table th:first-child, .history-table td:first-child { padding-left: 16px; }
+  .history-table th:last-child, .history-table td:last-child { padding-right: 16px; }
+  .history-table tbody td { padding: 8px 12px; border-bottom: 1px solid rgba(23, 38, 33, .07); white-space: nowrap; vertical-align: middle; }
+  .history-table tbody tr:last-child td { border-bottom: 0; }
+  .history-table tbody tr { cursor: pointer; transition: background .12s ease, opacity .12s ease; }
+  .history-table tbody tr:hover { background: #fbf6ec; }
+  .history-table tbody tr.is-current { background: #fff2d6; box-shadow: inset 3px 0 0 var(--ink); }
+  .history-table tbody tr.is-future { opacity: .58; }
+  .history-table tbody tr.is-future:hover { opacity: 1; }
+  .history-table td.num { font-family: var(--font-mono); color: var(--ink-2); font-weight: 600; }
+  .history-table td.mono { font-family: var(--font-mono); color: var(--ink-2); }
+  .history-table td.addr { font-family: var(--font-mono); font-weight: 700; color: var(--ink); }
+  .history-table td.rate { font-family: var(--font-mono); font-weight: 600; color: var(--ink-2); }
+  .badge { display: inline-flex; align-items: center; justify-content: center; min-width: 46px; padding: 3px 8px; border-radius: 999px; font-family: var(--font-sans); font-size: 10.5px; font-weight: 700; line-height: 1.45; letter-spacing: .02em; }
+  .badge--hit { background: var(--green-soft); color: var(--green); }
+  .badge--miss { background: var(--rust-soft); color: var(--rust); }
+  .action { color: var(--ink-2); font-size: 11.5px; }
+  .action strong { font-family: var(--font-mono); font-weight: 700; color: var(--ink); }
+  .action--hit { color: var(--green); }
+
+  /* ---------- Notes and footer ---------- */
+  .notes-panel { padding: 0; overflow: hidden; }
+  .notes-panel summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 19px 26px; cursor: pointer; list-style: none; user-select: none; }
+  .notes-panel summary::-webkit-details-marker { display: none; }
+  .notes-panel summary:hover { background: rgba(248, 243, 232, .6); }
+  .notes-title { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; color: var(--ink); }
+  .notes-plus { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 1px solid var(--line-strong); border-radius: 8px; color: var(--ink-2); font-family: var(--font-mono); font-size: 13px; font-weight: 600; transition: transform .18s ease, background .18s ease; }
+  .notes-panel[open] .notes-plus { transform: rotate(45deg); background: var(--ink); color: #fff8e8; border-color: var(--ink); }
+  .notes-hint { color: var(--muted); font-size: 11px; }
+  .notes-grid { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 24px; padding: 2px 26px 25px; border-top: 1px solid var(--line); }
+  .notes-grid h3 { margin: 17px 0 7px; font-size: 12px; font-weight: 800; letter-spacing: .03em; color: var(--ink); }
+  .notes-grid ul { margin: 0; padding-left: 17px; color: var(--ink-2); font-size: 11.5px; line-height: 1.8; }
+  .notes-grid li { margin: 2px 0; }
+  .notes-grid li::marker { color: #aaa391; }
+  .page-footer { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 20px; padding: 5px 3px 0; color: #8a8e81; font-size: 10.5px; letter-spacing: .01em; }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 1120px) {
+    .hero__main { gap: 30px; }
+    .settings__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .insight-row { grid-template-columns: minmax(0, 1fr); }
+    .ledger { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; align-items: start; }
+    .ledger > .metric, .metric-pair { border-top: 1px solid var(--line); }
+    .ledger > .metric--progress { border-top: 0; }
+    .metric-pair .metric { border-top: 0; }
+    .ledger-note { grid-column: 1 / -1; }
+  }
+  @media (max-width: 980px) {
+    .workbench { grid-template-columns: minmax(0, 1fr); }
+    .trace-panel .input-hint { max-width: 640px; }
+  }
+  @media (max-width: 880px) {
+    .hero { padding-bottom: 76px; }
+    .hero__copy { min-width: 0; }
+    .hero h1 { overflow-wrap: anywhere; }
+    .hero__main { grid-template-columns: minmax(0, 1fr); gap: 26px; padding-top: 31px; }
+    .hero__board { max-width: 520px; }
+    .wordmark__sub { display: none; }
+    .wordmark__bar { display: none; }
+    .notes-grid { grid-template-columns: 1fr 1fr; }
+    .notes-grid > div:last-child { grid-column: 1 / -1; }
+  }
+  @media (max-width: 680px) {
+    .wrap { width: min(1280px, calc(100% - 24px)); }
+    .hero { padding: 18px 0 68px; border-radius: 0 0 28px 28px; }
+    .hero__top { gap: 8px; }
+    .hero__tag { display: none; }
+    .hero h1 { margin-bottom: 14px; font-size: clamp(30px, 9.4vw, 44px); line-height: 1.12; letter-spacing: -.035em; }
+    .hero__lede { font-size: 14px; line-height: 1.78; }
+    .hero__board { padding: 15px 15px 12px; }
+    .main { margin-top: -40px; gap: 14px; padding-bottom: 24px; }
+    .panel { padding: 19px 17px 19px; border-radius: 20px; }
+    .settings__grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    .layout-bar__counts { margin-left: 0; white-space: normal; }
+    .panel h2 { font-size: 17px; }
+    .index-chip { width: 33px; height: 33px; border-radius: 10px; font-size: 10.5px; }
+    .panel__head { margin-bottom: 14px; }
+    .access-headline { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+    .access-address__hex { font-size: 48px; }
+    .transport { justify-content: flex-start; }
+    .access-panel .panel__head { align-items: flex-start; }
+    .outcome { padding: 12px 14px 13px; }
+    .outcome__text { font-size: 12.5px; }
+    .bit-field { padding: 9px 10px 9px; border-radius: 11px; }
+    .bit-field__bits { font-size: 22px; letter-spacing: .08em; }
+    .bit-field__foot { font-size: 9px; gap: 4px; }
+    .bit-field__foot span:last-child { display: none; }
+    .access-foot__note { margin-left: 0; text-align: left; flex-basis: 100%; }
+    .cache-grid { grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); gap: 9px; }
+    .cache-set { padding: 9px 8px 8px; border-radius: 12px; }
+    .way { padding: 6px 6px; column-gap: 5px; }
+    .way__tag-bits { font-size: 20px; }
+    .state-panel .panel__head { gap: 8px 12px; }
+    .ledger { display: flex; }
+    .ledger > .metric, .metric-pair { border-top: 1px solid var(--line); }
+    .metric-pair { display: grid; }
+    .ledger > .metric--progress { border-top: 0; }
+    .notes-panel summary { padding: 16px 18px; }
+    .notes-grid { grid-template-columns: 1fr; gap: 2px; padding: 2px 18px 20px; }
+    .notes-grid > div:last-child { grid-column: auto; }
+    .notes-hint { display: none; }
+    .page-footer { flex-direction: column; }
+    .history-hint { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#workspace">跳到实验区</a>
+<noscript><div class="noscript">CacheLab 需要启用 JavaScript 才能运行。请在浏览器中允许 JavaScript 后刷新本页。</div></noscript>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero__top">
+      <div class="wordmark">
+        <span class="wordmark__glyph" aria-hidden="true">C</span>
+        <span class="wordmark__name">CACHE<span>LAB</span></span>
+        <span class="wordmark__bar" aria-hidden="true"></span>
+        <span class="wordmark__sub">计算机组成 · 存储层次交互实验</span>
+      </div>
+      <div class="hero__tag">EXPERIMENT 01 / 08-BIT</div>
+    </div>
+    <div class="hero__main">
+      <div class="hero__copy">
+        <p class="hero__eyebrow">ADDRESS → MAPPING → HIT / MISS</p>
+        <h1>一次访问，<br>把 Cache <em>拆开</em>来看。</h1>
+        <p class="hero__lede">调整容量、块大小和相联度，逐步执行一段访问序列。看 8 位地址如何被切开，哪一个块命中，又是谁被替换出去。</p>
+        <div class="hero__chips" aria-label="原型范围">
+          <span>单级数据 Cache</span>
+          <span>只读访问</span>
+          <span>LRU / FIFO</span>
+          <span>纯前端 · 无需安装</span>
+        </div>
+      </div>
+      <aside class="hero__board" aria-label="地址的三个问题">
+        <div class="hero__board-head"><span>一个地址，三个问题</span><span class="mono">8 BIT</span></div>
+        <div class="question-row question-row--tag">
+          <span class="question-row__num">01</span>
+          <div class="question-row__body">
+            <div class="question-row__name">TAG<span>标记</span></div>
+            <p>和这一组里的哪个块比？</p>
+          </div>
+          <span class="question-row__arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="question-row question-row--index">
+          <span class="question-row__num">02</span>
+          <div class="question-row__body">
+            <div class="question-row__name">INDEX<span>组索引</span></div>
+            <p>应该去第几组找？</p>
+          </div>
+          <span class="question-row__arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="question-row question-row--offset">
+          <span class="question-row__num">03</span>
+          <div class="question-row__body">
+            <div class="question-row__name">OFFSET<span>块内偏移</span></div>
+            <p>要的是块内第几个字节？</p>
+          </div>
+          <span class="question-row__arrow" aria-hidden="true">→</span>
+        </div>
+        <div class="hero__board-foot"><span class="pulse-dot" aria-hidden="true"></span> 本地离线计算 · 每一步都看得见</div>
+      </aside>
+    </div>
+  </div>
+</header>
+
+<main id="workspace" class="wrap main">
+  <section class="panel settings" aria-labelledby="settings-title">
+    <div class="panel__head">
+      <div class="panel__title">
+        <span class="index-chip" aria-hidden="true">01</span>
+        <div>
+          <p class="eyebrow-small">CONFIGURE</p>
+          <h2 id="settings-title">实验参数</h2>
+        </div>
+      </div>
+      <p class="panel__note">每次改动都会按新的布局重新模拟，并回到起点。</p>
+    </div>
+    <div class="settings__grid" id="config-controls">
+      <div class="field">
+        <div class="field__top"><span class="field__label" id="label-capacityBytes">Cache 容量</span><span class="field__en">CAPACITY</span></div>
+        <div class="seg" data-key="capacityBytes" role="radiogroup" aria-labelledby="label-capacityBytes"></div>
+      </div>
+      <div class="field">
+        <div class="field__top"><span class="field__label" id="label-blockSize">块大小</span><span class="field__en">BLOCK SIZE</span></div>
+        <div class="seg" data-key="blockSize" role="radiogroup" aria-labelledby="label-blockSize"></div>
+      </div>
+      <div class="field">
+        <div class="field__top"><span class="field__label" id="label-associativity">相联度</span><span class="field__en">ASSOCIATIVITY</span></div>
+        <div class="seg" data-key="associativity" role="radiogroup" aria-labelledby="label-associativity"></div>
+      </div>
+      <div class="field">
+        <div class="field__top"><span class="field__label" id="label-replacement">替换策略</span><span class="field__en">REPLACEMENT</span></div>
+        <div class="seg" data-key="replacement" role="radiogroup" aria-labelledby="label-replacement"></div>
+      </div>
+    </div>
+    <div class="layout-bar">
+      <div class="layout-bar__label"><span class="mono">LAYOUT</span><span>地址切分</span></div>
+      <div class="layout-bar__formula" id="layout-formula" aria-live="polite"></div>
+      <div class="layout-bar__counts" id="layout-counts"></div>
+      <div class="layout-bar__notice" id="config-notice" role="status" hidden></div>
+    </div>
+  </section>
+
+  <div class="workbench">
+    <section class="panel trace-panel" aria-labelledby="trace-title">
+      <div class="panel__head">
+        <div class="panel__title">
+          <span class="index-chip" aria-hidden="true">02</span>
+          <div>
+            <p class="eyebrow-small">TRACE</p>
+            <h2 id="trace-title">访问序列</h2>
+          </div>
+        </div>
+        <span class="chip" id="trace-count">12 个地址</span>
+      </div>
+      <label class="sr-only" for="trace-input">访问序列：以逗号、空格或换行分隔的地址</label>
+      <textarea id="trace-input" class="trace-input" rows="4" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="0x00, 0x08, 0x10, …" aria-describedby="trace-error trace-help" title="支持十进制或 0x 开头的十六进制；逗号、空格、换行或分号分隔，最多 64 个地址"></textarea>
+      <div class="trace-error" id="trace-error" role="alert" hidden></div>
+      <div class="trace-meta"><span class="trace-dot" id="trace-dot" aria-hidden="true"></span><span id="trace-status"></span></div>
+      <div class="trace-actions">
+        <button type="button" class="btn btn--primary" id="apply-trace">应用并重置 <span class="btn__key">Ctrl ↵</span></button>
+      </div>
+      <div class="presets-head"><span>内置示例</span><span class="rule" aria-hidden="true"></span><span class="presets-head__en">PRESETS</span></div>
+      <div class="presets" id="presets" role="group" aria-label="内置访问序列示例"></div>
+      <p class="preset-hint" id="preset-hint" hidden></p>
+      <p class="input-hint" id="trace-help" hidden>支持十进制或 <code>0x</code> 开头的十六进制，例如 <code>0x00, 0x08</code>；逗号、空格、换行或分号分隔，最多 64 个地址。</p>
+    </section>
+
+    <section class="panel access-panel" aria-labelledby="access-title">
+      <div class="panel__head">
+        <div class="panel__title">
+          <span class="index-chip" aria-hidden="true">03</span>
+          <div>
+            <p class="eyebrow-small">STEP / INSPECT</p>
+            <h2 id="access-title">当前访问</h2>
+          </div>
+        </div>
+        <div class="transport" role="group" aria-label="单步执行控制">
+          <span class="step-counter" id="step-counter" aria-label="当前步骤">00 / 12</span>
+          <button type="button" class="ctl" id="btn-reset" title="回到冷启动状态（全部为空）">↺ 重置</button>
+          <button type="button" class="ctl" id="btn-prev">← 上一步</button>
+          <button type="button" class="ctl ctl--primary" id="btn-next">下一步 →</button>
+          <button type="button" class="ctl ctl--auto" id="btn-auto" aria-pressed="false">▶ 自动</button>
+        </div>
+      </div>
+      <div class="step-track" id="step-track" role="group" aria-label="访问步骤预览（点击跳转）"></div>
+      <div class="access-headline">
+        <div class="access-address">
+          <span class="eyebrow-small" id="access-phase">等待开始</span>
+          <div class="access-address__line"><span class="access-address__hex" id="access-hex">0x00</span><span class="access-address__dec" id="access-dec">= 0</span></div>
+          <div class="access-address__bin mono" id="access-bin">0000 0000₂</div>
+        </div>
+        <div class="outcome" id="outcome" data-tone="idle" aria-live="polite">
+          <div class="outcome__top"><span class="outcome__label" id="outcome-label">准备就绪</span><span class="outcome__glyph" id="outcome-glyph" aria-hidden="true">·</span></div>
+          <p class="outcome__text" id="outcome-text">点击“下一步”开始。</p>
+        </div>
+      </div>
+      <div class="bit-anatomy" id="bit-anatomy" aria-label="当前地址的二进制字段拆分"></div>
+      <div class="access-foot">
+        <span class="foot-pill"><i class="field-dot field-dot--tag" aria-hidden="true"></i>Tag 定身份</span>
+        <span class="foot-pill" id="foot-index-pill"><i class="field-dot field-dot--index" aria-hidden="true"></i>Index 选组</span>
+        <span class="foot-pill"><i class="field-dot field-dot--offset" aria-hidden="true"></i>Offset 选块内字节</span>
+        <span class="access-foot__note" id="access-foot-note">Offset 改变不会影响命中结果。</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="insight-row">
+    <section class="panel state-panel" aria-labelledby="state-title">
+      <div class="panel__head">
+        <div class="panel__title">
+          <span class="index-chip" aria-hidden="true">04</span>
+          <div>
+            <p class="eyebrow-small">CACHE STATE</p>
+            <h2 id="state-title">Cache 状态</h2>
+          </div>
+        </div>
+        <span class="state-caption" id="state-caption">冷启动 · 全部为空</span>
+      </div>
+      <div class="legend" aria-label="状态图例">
+        <span><i class="legend-dot legend-dot--hit" aria-hidden="true"></i>本次命中</span>
+        <span><i class="legend-dot legend-dot--load" aria-hidden="true"></i>本次载入</span>
+        <span><i class="legend-dot legend-dot--empty" aria-hidden="true"></i>空闲</span>
+      </div>
+      <div class="cache-grid" id="cache-grid"></div>
+      <p class="cache-rule">初始为空；缺失先填编号最小的空闲路，组满后淘汰队列首部。<span>队列方向：旧 → 新</span></p>
+    </section>
+
+    <aside class="panel ledger-panel" aria-labelledby="ledger-title">
+      <div class="panel__head">
+        <div class="panel__title">
+          <span class="index-chip" aria-hidden="true">05</span>
+          <div>
+            <p class="eyebrow-small">METRICS</p>
+            <h2 id="ledger-title">即时指标</h2>
+          </div>
+        </div>
+        <span class="ledger-scope">截至当前步骤</span>
+      </div>
+      <div class="ledger">
+        <div class="metric metric--progress">
+          <div class="metric__top"><span class="metric__label">进度</span><span class="metric__en">PROGRESS</span></div>
+          <div class="metric__value"><span id="metric-progress">0</span><small>/ <span id="metric-total">12</span> 次访问</small></div>
+          <div class="bar" id="progress-track" role="progressbar" aria-label="序列执行进度" aria-valuemin="0" aria-valuemax="12" aria-valuenow="0"><i id="progress-fill"></i></div>
+        </div>
+        <div class="metric-pair">
+          <div class="metric metric--hit">
+            <div class="metric__top"><span class="metric__label">命中</span><span class="metric__en">HIT</span></div>
+            <div class="metric__value" id="metric-hits">0</div>
+          </div>
+          <div class="metric metric--miss">
+            <div class="metric__top"><span class="metric__label">缺失</span><span class="metric__en">MISS</span></div>
+            <div class="metric__value" id="metric-misses">0</div>
+          </div>
+        </div>
+        <div class="metric metric--rate">
+          <div class="metric__top"><span class="metric__label">命中率</span><span class="metric__en">HIT RATE</span></div>
+          <div class="metric__value" id="metric-rate">—</div>
+          <div class="bar bar--rate"><i id="rate-fill"></i></div>
+        </div>
+        <div class="metric metric--amat">
+          <div class="metric__top"><span class="metric__label">AMAT</span><span class="metric__en">教学估算 · 周期</span></div>
+          <div class="metric__value"><span id="metric-amat">—</span><small>周期</small></div>
+          <p class="amat-formula">1 + 缺失率 × 缺失代价 <input id="miss-penalty" type="number" min="1" max="500" step="1" value="50" inputmode="numeric" aria-label="缺失代价（周期）"> 周期</p>
+        </div>
+      </div>
+      <p class="ledger-note">AMAT = 命中时间 + 缺失率 × 缺失代价。这里假设命中时间为 1 周期，结果是教学估算，不是实测性能。</p>
+    </aside>
+  </div>
+
+  <section class="panel history-panel" aria-labelledby="history-title">
+    <div class="panel__head">
+      <div class="panel__title">
+        <span class="index-chip" aria-hidden="true">06</span>
+        <div>
+          <p class="eyebrow-small">TRACE LOG</p>
+          <h2 id="history-title">访问轨迹</h2>
+        </div>
+      </div>
+      <span class="history-hint">点击任意行，跳到该步之后</span>
+    </div>
+    <div class="table-wrap" id="history-wrap">
+      <table class="history-table" aria-describedby="history-desc">
+        <thead>
+          <tr><th scope="col">#</th><th scope="col">地址</th><th scope="col">Tag</th><th scope="col">Index</th><th scope="col">Offset</th><th scope="col">结果</th><th scope="col">动作</th><th scope="col">累计命中率</th></tr>
+        </thead>
+        <tbody id="history-body"></tbody>
+      </table>
+    </div>
+    <p class="sr-only" id="history-desc">每行对应一次访问。点击任意行或按回车，可以跳转到执行完该次访问后的状态。</p>
+  </section>
+
+  <details class="panel notes-panel">
+    <summary>
+      <span class="notes-title"><span class="notes-plus" aria-hidden="true">＋</span>模型口径与边界</span>
+      <span class="notes-hint">已实现什么 · 没有实现什么</span>
+    </summary>
+    <div class="notes-grid">
+      <div>
+        <h3>当前原型已实现</h3>
+        <ul>
+          <li>单级数据 Cache；8 位字节地址；只读访问；初始全部为空。</li>
+          <li>Cache 容量 32 / 64 / 128 B，块大小 4 / 8 / 16 / 32 B，直接映射与 2 / 4 路组相联。</li>
+          <li>LRU 与 FIFO 替换；逐步显示 Tag / Index / Offset、命中 / 缺失、载入与淘汰。</li>
+          <li>截至当前步骤的命中率与 AMAT 教学估算；5 个内置序列和最多 64 个地址的自定义序列。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>明确不在当前范围</h3>
+        <ul>
+          <li>写入访问、写回 / 写分配、脏位。</li>
+          <li>多级 Cache、指令 Cache、多核一致性。</li>
+          <li>真实硬件时序或性能测量——命中时间固定为 1 周期，是假设。</li>
+          <li>任意地址位宽（原型固定为 8 位）；超过 64 步的长轨迹。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>关键约定</h3>
+        <ul>
+          <li>地址字段从高位到低位为 Tag → Index → Offset，Offset 占最低位。</li>
+          <li>LRU：每次命中把该路移到“最近使用”端；FIFO：命中不改变进入顺序。</li>
+          <li>队列按“旧 → 新”排列；缺失先填编号最小的空闲路，组满时淘汰队首。</li>
+          <li>块地址范围由 Tag、组号和块大小按字节编址推算。</li>
+        </ul>
+      </div>
+    </div>
+  </details>
+
+  <footer class="page-footer">
+    <span>CACHELAB / 计算机组成 · 存储层次交互实验</span>
+    <span>单文件离线原型 · 无外部依赖 · v1.0</span>
+  </footer>
+</main>
+
+<script id="cache-core">
+/* ------------------------------------------------------------------
+   CacheCore — 纯逻辑核心（无 DOM、无依赖）。
+   与 reference/cache_ref.py 是同一规格的两份实现，tests/ 中做对拍。
+   数据形状：layout / sets: {ways:[tag|null...], order:[way...]}
+   order 的方向统一为“旧 → 新”：LRU 是最近使用顺序，FIFO 是进入顺序。
+   ------------------------------------------------------------------ */
+(function (global) {
+  "use strict";
+
+  const MAX_TRACE_ACCESSES = 64;
+  const DEFAULT_PRESET_ID = "full";
+  const DEFAULT_CONFIG = Object.freeze({
+    addressBits: 8,
+    capacityBytes: 64,
+    blockSize: 8,
+    associativity: 2,
+    replacement: "lru",
+  });
+
+  const OPTIONS = Object.freeze({
+    capacityBytes: [32, 64, 128],
+    blockSize: [4, 8, 16, 32],
+    associativity: [1, 2, 4],
+    replacement: ["lru", "fifo"],
+  });
+
+  const PRESETS = [
+    {
+      id: "locality",
+      name: "空间局部性",
+      hint: "默认参数下，相邻字节共享同一个块：Offset 在变，Tag 和 Index 不变。",
+      traceText: "0x00, 0x04, 0x08, 0x0C, 0x10, 0x14, 0x18, 0x1C",
+    },
+    {
+      id: "loop",
+      name: "循环复用",
+      hint: "同一小组地址反复出现：观察冷启动之后，时间局部性带来的命中。",
+      traceText: "0x00, 0x08, 0x10, 0x18, 0x00, 0x08, 0x10, 0x18, 0x00, 0x08, 0x10, 0x18",
+    },
+    {
+      id: "full",
+      name: "填满之后",
+      hint: "先填满可用空间，再引入新块：观察组满时淘汰哪个旧块。",
+      traceText: "0x00, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38, 0x00, 0x08, 0x40, 0x00",
+    },
+    {
+      id: "conflict",
+      name: "步长冲突",
+      hint: "四个块以 0x20 为步长：默认参数下争用同一组，试试调整相联度。",
+      traceText: "0x00, 0x20, 0x40, 0x60, 0x00, 0x20, 0x40, 0x60",
+    },
+    {
+      id: "fork",
+      name: "LRU / FIFO 分岔",
+      hint: "默认参数下，最后一次访问 LRU 命中、FIFO 缺失：切换替换策略对照。",
+      traceText: "0x00, 0x20, 0x00, 0x40, 0x00",
+    },
+  ];
+
+  function fail(error) {
+    return { ok: false, error: error };
+  }
+
+  function isInt(value) {
+    return typeof value === "number" && Number.isInteger(value);
+  }
+
+  function isPowerOfTwo(value) {
+    return isInt(value) && value > 0 && value <= 0x40000000 && (value & (value - 1)) === 0;
+  }
+
+  function deriveLayout(config) {
+    if (!config || typeof config !== "object") {
+      return fail("缺少配置对象");
+    }
+    const keys = ["addressBits", "capacityBytes", "blockSize", "associativity", "replacement"];
+    for (const key of keys) {
+      if (!(key in config)) {
+        return fail("缺少配置项：" + key);
+      }
+    }
+    const addressBits = config.addressBits;
+    const capacity = config.capacityBytes;
+    const blockSize = config.blockSize;
+    const ways = config.associativity;
+    const replacement = config.replacement;
+    if (![addressBits, capacity, blockSize, ways].every(isInt)) {
+      return fail("地址位宽、容量、块大小和相联度必须是整数");
+    }
+    if (addressBits < 1 || addressBits > 16) {
+      return fail("addressBits 必须在 1–16 之间");
+    }
+    if (replacement !== "lru" && replacement !== "fifo") {
+      return fail("replacement 只能是 lru 或 fifo");
+    }
+    if (!isPowerOfTwo(capacity)) {
+      return fail("capacityBytes 必须是 2 的幂");
+    }
+    if (!isPowerOfTwo(blockSize)) {
+      return fail("blockSize 必须是 2 的幂");
+    }
+    if (!isPowerOfTwo(ways)) {
+      return fail("associativity 必须是 2 的幂");
+    }
+    if (capacity < blockSize) {
+      return fail("Cache 容量不能小于块大小");
+    }
+    const blockCount = capacity / blockSize;
+    if (ways > blockCount || blockCount % ways !== 0) {
+      return fail("相联度不能超过总块数，且必须整除总块数");
+    }
+    const setCount = blockCount / ways;
+    const offsetBits = Math.log2(blockSize);
+    const indexBits = Math.log2(setCount);
+    const tagBits = addressBits - offsetBits - indexBits;
+    if (tagBits < 1) {
+      return fail("Tag 位宽至少为 1；请减小容量/块大小或增加地址位宽");
+    }
+    return {
+      ok: true,
+      layout: {
+        addressBits: addressBits,
+        capacityBytes: capacity,
+        blockSize: blockSize,
+        associativity: ways,
+        replacement: replacement,
+        blockCount: blockCount,
+        setCount: setCount,
+        offsetBits: offsetBits,
+        indexBits: indexBits,
+        tagBits: tagBits,
+      },
+    };
+  }
+
+  function extractFields(layout, address) {
+    if (!isInt(address)) {
+      throw new RangeError("address 必须是整数");
+    }
+    const maxAddress = Math.pow(2, layout.addressBits) - 1;
+    if (address < 0 || address > maxAddress) {
+      throw new RangeError("地址 " + address + " 超出 " + layout.addressBits + " 位范围");
+    }
+    return {
+      offset: address % layout.blockSize,
+      index: Math.floor(address / layout.blockSize) % layout.setCount,
+      tag: Math.floor(address / (layout.blockSize * layout.setCount)),
+    };
+  }
+
+  const TOKEN_RE = /^(?:\d+|0[xX][0-9a-fA-F]+)$/;
+
+  function parseTrace(text, options) {
+    const settings = options || {};
+    const addressBits = settings.addressBits === undefined ? 8 : settings.addressBits;
+    const maxAccesses = settings.maxAccesses === undefined ? MAX_TRACE_ACCESSES : settings.maxAccesses;
+    if (typeof text !== "string") {
+      return fail("访问序列必须是文本");
+    }
+    if (!isInt(addressBits) || addressBits < 1) {
+      return fail("addressBits 不合法");
+    }
+    const normalized = text.replace(/[，；、;]/g, " ");
+    const trimmed = normalized.trim();
+    const tokens = trimmed ? trimmed.split(/[\s,]+/).filter(Boolean) : [];
+    if (tokens.length === 0) {
+      return fail("访问序列为空：请输入至少一个地址。");
+    }
+    if (tokens.length > maxAccesses) {
+      return fail("访问序列最多 " + maxAccesses + " 个地址（当前 " + tokens.length + " 个）。");
+    }
+    const maxValue = Math.pow(2, addressBits) - 1;
+    const addresses = [];
+    for (let i = 0; i < tokens.length; i += 1) {
+      const token = tokens[i];
+      const shown = token.length > 24 ? token.slice(0, 20) + "…" : token;
+      if (!TOKEN_RE.test(token)) {
+        return fail(
+          "第 " + (i + 1) + " 项“" + shown + "”无法识别：请使用十进制或 0x 开头的十六进制整数。"
+        );
+      }
+      let value;
+      if (token.slice(0, 2).toLowerCase() === "0x") {
+        value = parseInt(token.slice(2), 16);
+      } else {
+        value = Number(token);
+      }
+      if (!Number.isSafeInteger(value) || value > maxValue) {
+        return fail(
+          "第 " + (i + 1) + " 项“" + shown + "”超出 " + addressBits + " 位地址范围（0–" + maxValue + "）。"
+        );
+      }
+      addresses.push(value);
+    }
+    return { ok: true, addresses: addresses };
+  }
+
+  function metrics(accesses, hits, misses, hitTime, missPenalty) {
+    const h = hitTime === undefined ? 1 : hitTime;
+    const p = missPenalty === undefined ? 50 : missPenalty;
+    if (accesses < 0 || hits < 0 || misses < 0 || hits + misses !== accesses) {
+      throw new Error("hits + misses 必须等于 accesses");
+    }
+    if (h < 0 || p < 0) {
+      throw new Error("hit_time 与 miss_penalty 不能为负");
+    }
+    if (accesses === 0) {
+      return { accesses: 0, hits: 0, misses: 0, hitRate: null, missRate: null, amat: null };
+    }
+    const missRate = misses / accesses;
+    return {
+      accesses: accesses,
+      hits: hits,
+      misses: misses,
+      hitRate: hits / accesses,
+      missRate: missRate,
+      amat: h + missRate * p,
+    };
+  }
+
+  function copySets(sets) {
+    return sets.map(function (item) {
+      return { ways: item.ways.slice(), order: item.order.slice() };
+    });
+  }
+
+  function simulate(config, addresses) {
+    const derived = deriveLayout(config);
+    if (!derived.ok) {
+      return derived;
+    }
+    const layout = derived.layout;
+    if (!Array.isArray(addresses)) {
+      return fail("地址序列必须是数组");
+    }
+    if (addresses.length === 0) {
+      return fail("地址序列不能为空");
+    }
+    if (addresses.length > MAX_TRACE_ACCESSES) {
+      return fail("地址序列最多 " + MAX_TRACE_ACCESSES + " 项");
+    }
+    const maxAddress = Math.pow(2, layout.addressBits) - 1;
+    for (let i = 0; i < addresses.length; i += 1) {
+      if (!isInt(addresses[i])) {
+        return fail("第 " + (i + 1) + " 个地址必须是整数");
+      }
+      if (addresses[i] < 0 || addresses[i] > maxAddress) {
+        return fail("第 " + (i + 1) + " 个地址 " + addresses[i] + " 超出范围 0–" + maxAddress);
+      }
+    }
+
+    const waysCount = layout.associativity;
+    const setCount = layout.setCount;
+    const blockSize = layout.blockSize;
+    const replacement = layout.replacement;
+    const sets = [];
+    for (let s = 0; s < setCount; s += 1) {
+      sets.push({ ways: new Array(waysCount).fill(null), order: [] });
+    }
+    const initialSets = copySets(sets);
+    const steps = [];
+    let hits = 0;
+    let misses = 0;
+
+    for (let n = 0; n < addresses.length; n += 1) {
+      const address = addresses[n];
+      const offset = address % blockSize;
+      const index = Math.floor(address / blockSize) % setCount;
+      const tag = Math.floor(address / (blockSize * setCount));
+      const target = sets[index];
+      const orderBefore = target.order.slice();
+      let hitWay = null;
+      for (let w = 0; w < waysCount; w += 1) {
+        if (target.ways[w] === tag) {
+          hitWay = w;
+          break;
+        }
+      }
+      let way;
+      let evictedTag = null;
+      let evictedWay = null;
+      let evictedStart = null;
+      let evictedEnd = null;
+
+      if (hitWay !== null) {
+        hits += 1;
+        way = hitWay;
+        if (replacement === "lru") {
+          target.order.splice(target.order.indexOf(way), 1);
+          target.order.push(way);
+        }
+      } else {
+        misses += 1;
+        if (target.order.length < waysCount) {
+          way = target.ways.indexOf(null);
+          target.ways[way] = tag;
+          target.order.push(way);
+        } else {
+          way = target.order[0];
+          evictedWay = way;
+          evictedTag = target.ways[way];
+          evictedStart = (evictedTag * setCount + index) * blockSize;
+          evictedEnd = evictedStart + blockSize - 1;
+          target.ways[way] = tag;
+          target.order = target.order.slice(1).concat(way);
+        }
+      }
+
+      const blockStart = address - offset;
+      steps.push({
+        step: n + 1,
+        address: address,
+        tag: tag,
+        index: index,
+        offset: offset,
+        hit: hitWay !== null,
+        way: way,
+        matchedWay: hitWay,
+        evictedTag: evictedTag,
+        evictedWay: evictedWay,
+        evictedStart: evictedStart,
+        evictedEnd: evictedEnd,
+        blockStart: blockStart,
+        blockEnd: blockStart + blockSize - 1,
+        orderBefore: orderBefore,
+        orderAfter: target.order.slice(),
+        setsAfter: copySets(sets),
+        hits: hits,
+        misses: misses,
+      });
+    }
+
+    return {
+      ok: true,
+      layout: layout,
+      initialSets: initialSets,
+      steps: steps,
+      summary: metrics(addresses.length, hits, misses),
+    };
+  }
+
+  const CacheCore = {
+    MAX_TRACE_ACCESSES: MAX_TRACE_ACCESSES,
+    DEFAULT_CONFIG: DEFAULT_CONFIG,
+    DEFAULT_PRESET_ID: DEFAULT_PRESET_ID,
+    OPTIONS: OPTIONS,
+    PRESETS: PRESETS,
+    deriveLayout: deriveLayout,
+    extractFields: extractFields,
+    parseTrace: parseTrace,
+    metrics: metrics,
+    simulate: simulate,
+  };
+
+  global.CacheCore = CacheCore;
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = CacheCore;
+  }
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+
+<script id="cache-ui">
+/* ------------------------------------------------------------------
+   CacheLab UI 层：状态、渲染、事件。
+   依赖 index.html 中先加载的纯逻辑 window.CacheCore；不访问网络。
+   ------------------------------------------------------------------ */
+(function () {
+  "use strict";
+
+  const Core = window.CacheCore;
+  if (!Core) { return; }
+
+  const $ = function (id) { return document.getElementById(id); };
+  const pad = function (value, width) { return String(value).padStart(width, "0"); };
+  const binary = function (value, width) { return pad(value.toString(2), width); };
+  const formatHex = function (value) { return "0x" + pad(value.toString(16).toUpperCase(), 2); };
+  const formatRange = function (start, end) { return formatHex(start) + "–" + formatHex(end); };
+  const pct = function (rate) { return (rate * 100).toFixed(1) + "%"; };
+
+  const els = {
+    configControls: $("config-controls"),
+    layoutFormula: $("layout-formula"),
+    layoutCounts: $("layout-counts"),
+    configNotice: $("config-notice"),
+    traceInput: $("trace-input"),
+    traceCount: $("trace-count"),
+    traceError: $("trace-error"),
+    traceDot: $("trace-dot"),
+    traceStatus: $("trace-status"),
+    applyTrace: $("apply-trace"),
+    presets: $("presets"),
+    presetHint: $("preset-hint"),
+    stepCounter: $("step-counter"),
+    btnReset: $("btn-reset"),
+    btnPrev: $("btn-prev"),
+    btnNext: $("btn-next"),
+    btnAuto: $("btn-auto"),
+    stepTrack: $("step-track"),
+    accessPhase: $("access-phase"),
+    accessHex: $("access-hex"),
+    accessDec: $("access-dec"),
+    accessBin: $("access-bin"),
+    outcome: $("outcome"),
+    outcomeLabel: $("outcome-label"),
+    outcomeGlyph: $("outcome-glyph"),
+    outcomeText: $("outcome-text"),
+    bitAnatomy: $("bit-anatomy"),
+    footIndexPill: $("foot-index-pill"),
+    accessFootNote: $("access-foot-note"),
+    stateCaption: $("state-caption"),
+    cacheGrid: $("cache-grid"),
+    metricProgress: $("metric-progress"),
+    metricTotal: $("metric-total"),
+    progressTrack: $("progress-track"),
+    progressFill: $("progress-fill"),
+    metricHits: $("metric-hits"),
+    metricMisses: $("metric-misses"),
+    metricRate: $("metric-rate"),
+    rateFill: $("rate-fill"),
+    metricAmat: $("metric-amat"),
+    missPenalty: $("miss-penalty"),
+    historyBody: $("history-body"),
+    historyWrap: $("history-wrap")
+  };
+
+  const state = {
+    config: Object.assign({}, Core.DEFAULT_CONFIG),
+    traceText: "",
+    traceAddresses: [],
+    sim: null,
+    step: 0,
+    activePreset: null,
+    missPenalty: 50,
+    timerId: null,
+    traceDirty: false,
+    autoIntervalMs: 900
+  };
+
+  const VALUE_LABELS = {
+    capacityBytes: { 32: "32 B", 64: "64 B", 128: "128 B" },
+    blockSize: { 4: "4 B", 8: "8 B", 16: "16 B", 32: "32 B" },
+    associativity: { 1: "直接映射", 2: "2 路组相联", 4: "4 路组相联" },
+    replacement: { lru: "LRU", fifo: "FIFO" }
+  };
+
+  function optionTitle(key, value) {
+    const numberValue = Number(value);
+    if (key === "capacityBytes") { return "Cache 数据容量 " + numberValue + " B"; }
+    if (key === "blockSize") { return "块大小 " + numberValue + " B"; }
+    if (key === "associativity") {
+      if (numberValue === 1) { return "直接映射（每组 1 路）"; }
+      return numberValue + " 路组相联";
+    }
+    if (value === "lru") { return "LRU：最近最少使用（命中会刷新顺序）"; }
+    return "FIFO：先进先出（只看进入顺序）";
+  }
+
+  /* ---------- 配置控件 ---------- */
+
+  function buildConfigControls() {
+    const groups = document.querySelectorAll(".seg[data-key]");
+    groups.forEach(function (group) {
+      const key = group.dataset.key;
+      Core.OPTIONS[key].forEach(function (value) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "seg__btn";
+        button.dataset.value = String(value);
+        button.setAttribute("role", "radio");
+        button.setAttribute("aria-checked", "false");
+        button.tabIndex = -1;
+        button.textContent = VALUE_LABELS[key][value];
+        button.title = optionTitle(key, value);
+        group.appendChild(button);
+      });
+    });
+  }
+
+  function syncConfigControls() {
+    document.querySelectorAll(".seg[data-key]").forEach(function (group) {
+      const key = group.dataset.key;
+      group.querySelectorAll(".seg__btn").forEach(function (button) {
+        let value = button.dataset.value;
+        if (key !== "replacement") { value = Number(value); }
+        let disabled = false;
+        if (key === "associativity" || key === "capacityBytes" || key === "blockSize") {
+          const candidate = Object.assign({}, state.config);
+          candidate[key] = value;
+          if (key !== "associativity") { candidate.associativity = 1; }
+          disabled = !Core.deriveLayout(candidate).ok;
+        }
+        button.disabled = disabled;
+        const active = state.config[key] === value;
+        button.setAttribute("aria-checked", active ? "true" : "false");
+        button.tabIndex = active ? 0 : -1;
+        button.title = optionTitle(key, value) + (disabled ? "（当前容量与块大小下不可用）" : "");
+      });
+    });
+  }
+
+  function setConfigNotice(message) {
+    if (message) {
+      els.configNotice.textContent = message;
+      els.configNotice.hidden = false;
+    } else {
+      els.configNotice.textContent = "";
+      els.configNotice.hidden = true;
+    }
+  }
+
+  function renderLayout() {
+    const layout = state.sim.layout;
+    const plus = `<span class="layout-bar__plus">+</span>`;
+    els.layoutFormula.innerHTML = `<span>${layout.addressBits} 位地址 =</span>` +
+      `<span class="bit-pill bit-pill--tag">Tag ${layout.tagBits} 位</span>` + plus +
+      `<span class="bit-pill bit-pill--index">Index ${layout.indexBits} 位</span>` + plus +
+      `<span class="bit-pill bit-pill--offset">Offset ${layout.offsetBits} 位</span>`;
+    els.layoutCounts.innerHTML = `<strong>${layout.blockCount}</strong> 块 = <strong>${layout.setCount}</strong> 组 × <strong>${layout.associativity}</strong> 路 · 每块 <strong>${layout.blockSize} B</strong>`;
+  }
+
+  function setConfigValue(key, value) {
+    if (!Core.OPTIONS[key] || Core.OPTIONS[key].indexOf(value) === -1) { return; }
+    if (state.config[key] === value) { return; }
+    const next = Object.assign({}, state.config);
+    next[key] = value;
+    let notice = "";
+
+    if (!Core.deriveLayout(next).ok && (key === "capacityBytes" || key === "blockSize")) {
+      const validWays = Core.OPTIONS.associativity.filter(function (ways) {
+        const candidate = Object.assign({}, next, { associativity: ways });
+        return Core.deriveLayout(candidate).ok;
+      });
+      let chosen = null;
+      validWays.forEach(function (ways) {
+        if (ways <= next.associativity && (chosen === null || ways > chosen)) { chosen = ways; }
+      });
+      if (chosen === null && validWays.length) { chosen = validWays[0]; }
+      if (chosen !== null && chosen !== next.associativity) {
+        notice = `这个容量与块大小放不下 ${next.associativity} 路，已自动调整为 ${chosen} 路组相联。`;
+        next.associativity = chosen;
+      }
+    }
+
+    const check = Core.deriveLayout(next);
+    if (!check.ok) { setConfigNotice(check.error); return; }
+    if (next.associativity === 1) {
+      const directNote = "直接映射每组只有 1 路：此时 LRU 与 FIFO 的结果相同。";
+      notice = notice ? notice + " " + directNote : directNote;
+    }
+    const result = Core.simulate(next, state.traceAddresses);
+    if (!result.ok) { setConfigNotice(result.error); return; }
+
+    stopAuto();
+    state.config = next;
+    state.sim = result;
+    state.step = 0;
+    setConfigNotice(notice);
+    renderAll();
+  }
+
+  /* ---------- 访问序列 ---------- */
+
+  function buildPresets() {
+    Core.PRESETS.forEach(function (preset) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "preset";
+      button.dataset.preset = preset.id;
+      button.setAttribute("aria-pressed", "false");
+      button.textContent = preset.name;
+      button.title = preset.hint;
+      button.setAttribute("aria-label", preset.name + "：" + preset.hint);
+      els.presets.appendChild(button);
+    });
+  }
+
+  function clearTraceError() {
+    els.traceError.hidden = true;
+    els.traceError.textContent = "";
+    els.traceInput.removeAttribute("aria-invalid");
+  }
+
+  function showTraceError(message) {
+    els.traceError.textContent = message;
+    els.traceError.hidden = false;
+    els.traceInput.setAttribute("aria-invalid", "true");
+  }
+
+  function syncTraceUI() {
+    const count = state.traceAddresses.length;
+    if (state.traceDirty) {
+      els.traceCount.textContent = "有未应用的修改";
+      els.traceDot.classList.add("is-dirty");
+      els.traceStatus.textContent = `序列有修改，尚未应用；下方仍是上次应用的 ${count} 个地址。`;
+      return;
+    }
+    els.traceCount.textContent = count + " 个地址";
+    els.traceDot.classList.remove("is-dirty");
+    const min = Math.min.apply(null, state.traceAddresses);
+    const max = Math.max.apply(null, state.traceAddresses);
+    els.traceStatus.textContent = `已应用 · ${count} 次访问 · 地址范围 ${formatHex(min)}–${formatHex(max)}`;
+  }
+
+  function syncPresetUI() {
+    els.presets.querySelectorAll(".preset").forEach(function (button) {
+      const active = !state.traceDirty && state.activePreset === button.dataset.preset;
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+    });
+    if (state.traceDirty) {
+      els.presetHint.textContent = "序列有未应用的修改。点击“应用并重置”后生效。";
+      return;
+    }
+    if (state.activePreset) {
+      const preset = Core.PRESETS.find(function (item) { return item.id === state.activePreset; });
+      if (preset) { els.presetHint.textContent = preset.hint; return; }
+    }
+    els.presetHint.textContent = "自定义序列：按当前参数逐步执行，结果见下方。";
+  }
+
+  function loadPreset(id) {
+    const preset = Core.PRESETS.find(function (item) { return item.id === id; });
+    if (!preset) { return; }
+    els.traceInput.value = preset.traceText;
+    const parsed = Core.parseTrace(preset.traceText);
+    if (!parsed.ok) { showTraceError(parsed.error); return; }
+    const result = Core.simulate(state.config, parsed.addresses);
+    if (!result.ok) { showTraceError(result.error); return; }
+    stopAuto();
+    state.traceText = preset.traceText;
+    state.traceAddresses = parsed.addresses.slice();
+    state.sim = result;
+    state.step = 0;
+    state.activePreset = preset.id;
+    state.traceDirty = false;
+    clearTraceError();
+    renderAll();
+  }
+
+  function applyTraceFromInput() {
+    const value = els.traceInput.value;
+    const parsed = Core.parseTrace(value);
+    if (!parsed.ok) { showTraceError(parsed.error); syncTraceUI(); syncPresetUI(); return; }
+    const result = Core.simulate(state.config, parsed.addresses);
+    if (!result.ok) { showTraceError(result.error); syncTraceUI(); syncPresetUI(); return; }
+    stopAuto();
+    state.traceText = value;
+    state.traceAddresses = parsed.addresses.slice();
+    state.sim = result;
+    state.step = 0;
+    state.traceDirty = false;
+    const preset = Core.PRESETS.find(function (item) { return item.traceText === value.trim(); });
+    state.activePreset = preset ? preset.id : null;
+    clearTraceError();
+    renderAll();
+  }
+
+  function handleTraceInput() {
+    state.traceDirty = els.traceInput.value !== state.traceText;
+    clearTraceError();
+    syncTraceUI();
+    syncPresetUI();
+  }
+
+  /* ---------- 播放控制 ---------- */
+
+  function stopAuto() {
+    if (state.timerId !== null) {
+      window.clearInterval(state.timerId);
+      state.timerId = null;
+    }
+  }
+
+  function tickAuto() {
+    const total = state.sim.steps.length;
+    if (state.step >= total) { stopAuto(); renderAll(); return; }
+    state.step += 1;
+    if (state.step >= total) { stopAuto(); }
+    renderAll();
+  }
+
+  function toggleAuto() {
+    if (state.timerId !== null) {
+      stopAuto();
+      renderAll();
+      return;
+    }
+    if (state.step >= state.sim.steps.length) { state.step = 0; }
+    state.timerId = window.setInterval(tickAuto, state.autoIntervalMs);
+    renderAll();
+  }
+
+  function renderTransport() {
+    const total = state.sim.steps.length;
+    const playing = state.timerId !== null;
+    els.stepCounter.textContent = pad(state.step, 2) + " / " + pad(total, 2);
+    els.stepCounter.setAttribute("aria-label", `当前第 ${state.step} 步，共 ${total} 步`);
+    els.btnPrev.disabled = state.step <= 0;
+    els.btnNext.disabled = state.step >= total;
+    els.btnReset.disabled = state.step === 0 && !playing;
+    if (playing) {
+      els.btnAuto.textContent = "⏸ 暂停";
+      els.btnAuto.setAttribute("aria-pressed", "true");
+      els.btnAuto.title = "暂停自动播放";
+    } else if (state.step >= total) {
+      els.btnAuto.textContent = "↻ 重播";
+      els.btnAuto.setAttribute("aria-pressed", "false");
+      els.btnAuto.title = "从头重播整段序列";
+    } else {
+      els.btnAuto.textContent = "▶ 自动";
+      els.btnAuto.setAttribute("aria-pressed", "false");
+      els.btnAuto.title = "约每 0.9 秒执行一步";
+    }
+  }
+
+  function renderStepTrack() {
+    const fragment = document.createDocumentFragment();
+    state.sim.steps.forEach(function (stepData, index) {
+      const number = index + 1;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "step-dot " + (stepData.hit ? "is-hit" : "is-miss");
+      if (number === state.step) { button.classList.add("is-current"); }
+      if (number > state.step) { button.classList.add("is-future"); }
+      button.dataset.step = String(number);
+      button.textContent = String(number);
+      button.title = `第 ${number} 步 · ${formatHex(stepData.address)} · ${stepData.hit ? "命中" : "缺失"}`;
+      button.setAttribute("aria-label", `第 ${number} 步，${formatHex(stepData.address)}，${stepData.hit ? "命中" : "缺失"}，点击跳转`);
+      if (number === state.step) { button.setAttribute("aria-current", "step"); }
+      fragment.appendChild(button);
+    });
+    els.stepTrack.replaceChildren(fragment);
+  }
+
+  function goToStep(target) {
+    stopAuto();
+    const total = state.sim.steps.length;
+    state.step = Math.max(0, Math.min(total, target));
+    renderAll();
+  }
+
+  function goNext() {
+    stopAuto();
+    if (state.step < state.sim.steps.length) { state.step += 1; }
+    renderAll();
+  }
+
+  function goPrev() {
+    stopAuto();
+    if (state.step > 0) { state.step -= 1; }
+    renderAll();
+  }
+
+  /* ---------- 当前访问 ---------- */
+
+  function renderAccess() {
+    const sim = state.sim;
+    const layout = sim.layout;
+    const total = sim.steps.length;
+    const preview = state.step === 0;
+    const stepData = preview ? sim.steps[0] : sim.steps[state.step - 1];
+    const address = stepData.address;
+
+    els.accessPhase.textContent = preview ? `即将访问 · 第 1 / ${total} 次` : `第 ${state.step} / ${total} 次访问`;
+    els.accessHex.textContent = formatHex(address);
+    els.accessDec.textContent = "= " + address;
+    const bitString = binary(address, layout.addressBits);
+    els.accessBin.textContent = bitString.replace(/(.{4})(?=.)/g, "$1 ") + "₂";
+
+    let tone = "idle";
+    let label = "准备就绪";
+    let glyph = "·";
+    let text = "";
+    if (preview) {
+      text = `点击“下一步”，执行第 <strong>1</strong> 次访问：地址 <strong class="mono">${formatHex(address)}</strong>。`;
+    } else if (stepData.hit) {
+      tone = "hit"; label = "HIT · 命中"; glyph = "✓";
+      let tail = " FIFO 命中不改变进入顺序。";
+      if (layout.associativity === 1) { tail = " 直接映射每组只有 1 路，命中不改变映射状态。"; }
+      else if (layout.replacement === "lru") { tail = " LRU 已把该路移到最近使用端。"; }
+      text = `Index = <strong>${stepData.index}</strong> → 第 ${stepData.index} 组；Tag <strong class="mono">${binary(stepData.tag, layout.tagBits)}</strong> 与 <strong>W${stepData.way}</strong> 的标记相同，命中。${tail}`;
+    } else if (stepData.evictedTag === null) {
+      tone = "miss"; label = "MISS · 缺失 · 载入"; glyph = "↓";
+      text = `Index = <strong>${stepData.index}</strong> → 第 ${stepData.index} 组；Tag <strong class="mono">${binary(stepData.tag, layout.tagBits)}</strong> 不在组内，<strong>W${stepData.way}</strong> 空闲，载入块 <strong class="mono">${formatRange(stepData.blockStart, stepData.blockEnd)}</strong>。`;
+    } else {
+      tone = "miss"; label = "MISS · 缺失 · 替换"; glyph = "↻";
+      const policyText = layout.replacement === "lru" ? "LRU（最久未使用）" : "FIFO（最早进入）";
+      text = `Index = <strong>${stepData.index}</strong> → 第 ${stepData.index} 组；Tag <strong class="mono">${binary(stepData.tag, layout.tagBits)}</strong> 不在组内。组已满，按 ${policyText} 淘汰 W${stepData.evictedWay}（Tag <strong class="mono">${binary(stepData.evictedTag, layout.tagBits)}</strong>，块 <span class="mono">${formatRange(stepData.evictedStart, stepData.evictedEnd)}</span>），在 W${stepData.way} 载入 <strong class="mono">${formatRange(stepData.blockStart, stepData.blockEnd)}</strong>。`;
+    }
+    els.outcome.dataset.tone = tone;
+    els.outcomeLabel.textContent = label;
+    els.outcomeGlyph.textContent = glyph;
+    els.outcomeText.innerHTML = text;
+
+    const fieldDefs = [
+      { key: "tag", name: "TAG", width: layout.tagBits, value: stepData.tag, role: "比较身份" },
+      { key: "index", name: "INDEX", width: layout.indexBits, value: stepData.index, role: "定位组" },
+      { key: "offset", name: "OFFSET", width: layout.offsetBits, value: stepData.offset, role: "选字节" }
+    ];
+    els.bitAnatomy.innerHTML = fieldDefs.filter(function (field) { return field.width > 0; }).map(function (field) {
+      const bits = binary(field.value, field.width);
+      return `<div class="bit-field bit-field--${field.key}" style="flex-grow:${field.width};flex-basis:0" role="group" aria-label="${field.name}，${field.width} 位，二进制 ${bits}，值 ${field.value}"><div class="bit-field__top"><span>${field.name}</span><span>${field.width} 位</span></div><div class="bit-field__bits">${bits}</div><div class="bit-field__foot"><span>值 <strong>${field.value}</strong></span><span>${field.role}</span></div></div>`;
+    }).join("");
+    els.footIndexPill.hidden = layout.indexBits === 0;
+    els.accessFootNote.textContent = layout.indexBits === 0
+      ? "Index 为 0 位：所有地址都在唯一的组，只有 Tag 参与标记比较。"
+      : "Offset 改变不会影响命中结果。";
+  }
+
+  /* ---------- Cache 状态 ---------- */
+
+  function renderCache() {
+    const layout = state.sim.layout;
+    const preview = state.step === 0;
+    const current = preview ? null : state.sim.steps[state.step - 1];
+    const snapshotSets = preview ? state.sim.initialSets : current.setsAfter;
+    els.cacheGrid.classList.toggle("is-single", layout.setCount === 1);
+    els.stateCaption.textContent = preview ? "冷启动 · 全部为空" : `第 ${pad(state.step, 2)} 步之后`;
+    let html = "";
+    snapshotSets.forEach(function (cacheSet, setIndex) {
+      const valid = cacheSet.order.length;
+      const indexText = layout.indexBits > 0 ? "Idx " + binary(setIndex, layout.indexBits) : "唯一组";
+      const wayParts = [];
+      const ariaParts = [];
+      for (let way = 0; way < layout.associativity; way += 1) {
+        const tag = cacheSet.ways[way];
+        if (tag === null) {
+          wayParts.push(`<div class="way is-empty"><span class="way__id">W${way}</span><span class="way__empty">— 空闲路</span></div>`);
+          ariaParts.push(`W${way} 空闲`);
+          continue;
+        }
+        const active = current !== null && current.index === setIndex && current.way === way;
+        let cls = "";
+        let badge = "";
+        if (active && current.hit) {
+          cls = " is-hit";
+          badge = `<span class="way__badge way__badge--hit">命中</span>`;
+        } else if (active) {
+          cls = " is-loaded";
+          badge = `<span class="way__badge way__badge--load">载入</span>`;
+        }
+        const tagBits = binary(tag, layout.tagBits);
+        const start = (tag * layout.setCount + setIndex) * layout.blockSize;
+        const end = start + layout.blockSize - 1;
+        wayParts.push(`<div class="way${cls}"><span class="way__id">W${way}</span><div class="way__main"><div class="way__line"><span class="way__tag"><span class="way__tag-label">TAG</span><span class="way__tag-bits">${tagBits}</span></span>${badge}</div><div class="way__range">块 ${formatRange(start, end)}</div></div></div>`);
+        ariaParts.push(`W${way} Tag ${tagBits} 块 ${formatRange(start, end)}`);
+      }
+      const queue = cacheSet.order.length ? cacheSet.order.map(function (way) { return "W" + way; }).join(" → ") : "—";
+      const queueLabel = layout.replacement === "lru" ? "LRU 旧→新" : "FIFO 旧→新";
+      const aria = `第 ${setIndex} 组：` + ariaParts.join("；") + "。";
+      html += `<article class="cache-set" aria-label="${aria}"><div class="cache-set__head"><span class="cache-set__name">SET ${setIndex}</span><span class="cache-set__idx">${indexText}</span><span class="cache-set__valid">有效 ${valid} / ${layout.associativity}</span></div><div class="ways">${wayParts.join("")}</div><div class="set-queue"><span>${queueLabel}</span><span class="set-queue__seq">${queue}</span></div></article>`;
+    });
+    els.cacheGrid.innerHTML = html;
+  }
+
+  /* ---------- 指标 ---------- */
+
+  function renderMetrics() {
+    const total = state.sim.steps.length;
+    const step = state.step;
+    const last = step > 0 ? state.sim.steps[step - 1] : null;
+    const hits = last ? last.hits : 0;
+    const misses = last ? last.misses : 0;
+    els.metricProgress.textContent = String(step);
+    els.metricTotal.textContent = String(total);
+    els.progressFill.style.width = ((step / total) * 100).toFixed(2) + "%";
+    els.progressTrack.setAttribute("aria-valuemax", String(total));
+    els.progressTrack.setAttribute("aria-valuenow", String(step));
+    els.metricHits.textContent = String(hits);
+    els.metricMisses.textContent = String(misses);
+    if (step === 0) {
+      els.metricRate.textContent = "—";
+      els.rateFill.style.width = "0%";
+      els.metricAmat.textContent = "—";
+      return;
+    }
+    const rate = hits / step;
+    els.metricRate.textContent = pct(rate);
+    els.rateFill.style.width = (rate * 100).toFixed(2) + "%";
+    const m = Core.metrics(step, hits, misses, 1, state.missPenalty);
+    els.metricAmat.textContent = m.amat.toFixed(2);
+  }
+
+  /* ---------- 访问轨迹表 ---------- */
+
+  function renderHistory() {
+    const layout = state.sim.layout;
+    const rows = state.sim.steps.map(function (stepData) {
+      const current = stepData.step === state.step;
+      const future = stepData.step > state.step;
+      let action = "";
+      let actionClass = "";
+      if (stepData.hit) {
+        action = `<strong>W${stepData.way}</strong> · 命中`;
+        actionClass = " action--hit";
+      } else if (stepData.evictedTag === null) {
+        action = `载入 <strong>W${stepData.way}</strong>`;
+      } else {
+        action = `<strong>W${stepData.way}</strong> 替换 Tag ${binary(stepData.evictedTag, layout.tagBits)}`;
+      }
+      const tag = binary(stepData.tag, layout.tagBits);
+      const index = layout.indexBits > 0 ? binary(stepData.index, layout.indexBits) : "—";
+      const offset = binary(stepData.offset, layout.offsetBits);
+      const classes = (current ? "is-current" : "") + (future ? " is-future" : "");
+      return `<tr data-step="${stepData.step}" tabindex="0" class="${classes.trim()}"${current ? ` aria-current="step"` : ""} title="跳到第 ${stepData.step} 步之后"><td class="num">${pad(stepData.step, 2)}</td><td class="addr">${formatHex(stepData.address)}</td><td class="mono">${tag}</td><td class="mono">${index}</td><td class="mono">${offset}</td><td><span class="badge badge--${stepData.hit ? "hit" : "miss"}">${stepData.hit ? "命中" : "缺失"}</span></td><td class="action${actionClass}">${action}</td><td class="rate">${pct(stepData.hits / stepData.step)}</td></tr>`;
+    });
+    els.historyBody.innerHTML = rows.join("");
+    const currentRow = els.historyBody.querySelector("tr.is-current");
+    if (currentRow) {
+      const wrapRect = els.historyWrap.getBoundingClientRect();
+      const rowRect = currentRow.getBoundingClientRect();
+      if (rowRect.bottom > wrapRect.bottom) {
+        els.historyWrap.scrollTop += rowRect.bottom - wrapRect.bottom + 8;
+      } else if (rowRect.top < wrapRect.top + 34) {
+        els.historyWrap.scrollTop -= wrapRect.top + 34 - rowRect.top;
+      }
+    }
+  }
+
+  /* ---------- 总渲染 ---------- */
+
+  function renderAll() {
+    syncConfigControls();
+    renderLayout();
+    syncTraceUI();
+    syncPresetUI();
+    renderTransport();
+    renderStepTrack();
+    renderAccess();
+    renderCache();
+    renderMetrics();
+    renderHistory();
+  }
+
+  /* ---------- 事件 ---------- */
+
+  function handleConfigClick(event) {
+    const button = event.target.closest(".seg__btn");
+    if (!button || button.disabled) { return; }
+    const group = button.closest(".seg");
+    const key = group.dataset.key;
+    const value = key === "replacement" ? button.dataset.value : Number(button.dataset.value);
+    setConfigValue(key, value);
+  }
+
+  function handleConfigKeydown(event) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight" && event.key !== "ArrowUp" && event.key !== "ArrowDown") { return; }
+    const group = event.target.closest(".seg");
+    if (!group) { return; }
+    const buttons = Array.from(group.querySelectorAll(".seg__btn:not(:disabled)"));
+    const currentIndex = buttons.indexOf(event.target.closest(".seg__btn"));
+    if (currentIndex === -1) { return; }
+    const delta = (event.key === "ArrowRight" || event.key === "ArrowDown") ? 1 : -1;
+    const next = buttons[(currentIndex + delta + buttons.length) % buttons.length];
+    event.preventDefault();
+    next.focus();
+    next.click();
+  }
+
+  function handlePresetClick(event) {
+    const button = event.target.closest(".preset");
+    if (button) { loadPreset(button.dataset.preset); }
+  }
+
+  function handleHistoryKeydown(event) {
+    if (event.key !== "Enter" && event.key !== " ") { return; }
+    const row = event.target.closest("tr[data-step]");
+    if (!row) { return; }
+    event.preventDefault();
+    const target = Number(row.dataset.step);
+    goToStep(target);
+    const freshRow = els.historyBody.querySelector(`tr[data-step="${target}"]`);
+    if (freshRow) { freshRow.focus(); }
+  }
+
+  function handlePenaltyInput() {
+    const value = Number(els.missPenalty.value);
+    if (Number.isFinite(value) && value >= 1 && value <= 500) {
+      state.missPenalty = value;
+      renderMetrics();
+    }
+  }
+
+  function handlePenaltyCommit() {
+    let value = Number(els.missPenalty.value);
+    if (!Number.isFinite(value)) { value = state.missPenalty; }
+    value = Math.min(500, Math.max(1, Math.round(value)));
+    state.missPenalty = value;
+    els.missPenalty.value = String(value);
+    renderMetrics();
+  }
+
+  function handleGlobalKeydown(event) {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) { return; }
+    const target = event.target;
+    if (target instanceof Element && target.closest("input, textarea, select, [role=radiogroup], details")) { return; }
+    if (event.key === "ArrowRight") { event.preventDefault(); goNext(); }
+    else if (event.key === "ArrowLeft") { event.preventDefault(); goPrev(); }
+  }
+
+  function bindEvents() {
+    els.configControls.addEventListener("click", handleConfigClick);
+    els.configControls.addEventListener("keydown", handleConfigKeydown);
+    els.presets.addEventListener("click", handlePresetClick);
+    els.traceInput.addEventListener("input", handleTraceInput);
+    els.traceInput.addEventListener("keydown", function (event) {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        applyTraceFromInput();
+      }
+    });
+    els.applyTrace.addEventListener("click", applyTraceFromInput);
+    els.btnNext.addEventListener("click", goNext);
+    els.btnPrev.addEventListener("click", goPrev);
+    els.btnReset.addEventListener("click", function () { goToStep(0); });
+    els.btnAuto.addEventListener("click", toggleAuto);
+    els.stepTrack.addEventListener("click", function (event) {
+      const button = event.target.closest("button[data-step]");
+      if (button) { goToStep(Number(button.dataset.step)); }
+    });
+    els.historyBody.addEventListener("click", function (event) {
+      const row = event.target.closest("tr[data-step]");
+      if (row) { goToStep(Number(row.dataset.step)); }
+    });
+    els.historyBody.addEventListener("keydown", handleHistoryKeydown);
+    els.missPenalty.addEventListener("input", handlePenaltyInput);
+    els.missPenalty.addEventListener("change", handlePenaltyCommit);
+    document.addEventListener("keydown", handleGlobalKeydown);
+  }
+
+  function init() {
+    buildConfigControls();
+    buildPresets();
+    bindEvents();
+    els.missPenalty.value = String(state.missPenalty);
+    const initialPreset = Core.PRESETS.find(function (item) { return item.id === Core.DEFAULT_PRESET_ID; }) || Core.PRESETS[0];
+    loadPreset(initialPreset.id);
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
