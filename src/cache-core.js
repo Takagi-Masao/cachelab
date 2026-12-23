@@ -17,10 +17,12 @@
     replacement: "lru",
   });
 
+  // associativity 仍是核心的数值参数：1=直接映射，blockCount=全相联，
+  // 介于两者之间的 2 的幂（2,4,...）属于组相联。映射方式是 UI 层的选择。
   const OPTIONS = Object.freeze({
     capacityBytes: [32, 64, 128],
     blockSize: [4, 8, 16, 32],
-    associativity: [1, 2, 4],
+    mapping: ["direct", "full", "set"],
     replacement: ["lru", "fifo"],
   });
 
@@ -46,7 +48,7 @@
     {
       id: "conflict",
       name: "步长冲突",
-      hint: "四个块以 0x20 为步长：默认参数下争用同一组，试试调整相联度。",
+      hint: "四个块以 0x20 为步长：默认参数下争用同一组，试试切换成全相联映射或调整组相联路数。",
       traceText: "0x00, 0x20, 0x40, 0x60, 0x00, 0x20, 0x40, 0x60",
     },
     {
@@ -67,6 +69,22 @@
 
   function isPowerOfTwo(value) {
     return isInt(value) && value > 0 && value <= 0x40000000 && (value & (value - 1)) === 0;
+  }
+
+  /**
+   * 返回给定块数下合法的组相联路数：2 的幂，且 2 <= ways < blockCount
+   * （至少两组、每组至少两路，才能称为多路组相联）。
+   * 例如 blockCount=32 时返回 [2, 4, 8, 16]。
+   */
+  function getSetAssociativeWays(blockCount) {
+    if (!isInt(blockCount) || blockCount < 4 || !isPowerOfTwo(blockCount)) {
+      return [];
+    }
+    const ways = [];
+    for (let candidate = 2; candidate < blockCount; candidate *= 2) {
+      ways.push(candidate);
+    }
+    return ways;
   }
 
   function deriveLayout(config) {
@@ -346,6 +364,7 @@
     OPTIONS: OPTIONS,
     PRESETS: PRESETS,
     deriveLayout: deriveLayout,
+    getSetAssociativeWays: getSetAssociativeWays,
     extractFields: extractFields,
     parseTrace: parseTrace,
     metrics: metrics,

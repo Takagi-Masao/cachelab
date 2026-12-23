@@ -31,7 +31,8 @@ from reference.cache_ref import (  # noqa: E402
 
 CAPACITIES = (32, 64, 128)
 BLOCK_SIZES = (4, 8, 16, 32)
-ASSOCIATIVITIES = (1, 2, 4)
+# 1 路=直接映射；总块数路=全相联；中间的 2 的幂=组相联（2/4/8/16 路）。
+ASSOCIATIVITIES = (1, 2, 4, 8, 16, 32)
 REPLACEMENTS = ("lru", "fifo")
 DEFAULT_TRACE = [0x00, 0x08, 0x10, 0x18, 0x20, 0x28, 0x30, 0x38, 0x00, 0x08, 0x40, 0x00]
 
@@ -76,8 +77,8 @@ class LayoutTests(unittest.TestCase):
                     self.assertEqual(1 << layout["indexBits"], layout["setCount"])
                     self.assertEqual(layout["blockCount"] * block_size, capacity)
                     self.assertEqual(layout["setCount"] * ways, layout["blockCount"])
-        # 3×4×3 = 36 种组合中，除块数不足以支撑相联度的 4 种外都可用。
-        self.assertEqual(len(valid), 32)
+        # 3 容量 × 4 块大小 × 6 种路数中，合法的共有 42 种（含直接、全相联、2/4/8/16 路组相联）。
+        self.assertEqual(len(valid), 42)
 
     def test_invalid_configs_raise(self):
         base = default_config()
@@ -293,7 +294,7 @@ class InvariantTests(unittest.TestCase):
                         except CacheSpecError:
                             continue
                         valid_configs.append((config, layout))
-        self.assertEqual(len(valid_configs), 64)  # 32 种几何 × 2 种策略
+        self.assertEqual(len(valid_configs), 84)  # 42 种合法的映射/路数 × 2 种替换策略
 
         for index, (config, layout) in enumerate(valid_configs):
             rng = random.Random(20261223 + index)
@@ -380,8 +381,8 @@ class InvariantTests(unittest.TestCase):
                     result["summary"]["amat"], 1 + (misses / len(trace)) * 50
                 )
                 self.assertEqual(previous, result["steps"][-1]["setsAfter"])
-        # 64 个配置 × 4 条轨迹，共检查 15,360 个访问步骤。
-        self.assertEqual(checked_steps, 64 * (64 + 64 + 64 + 48))
+        # 84 个配置 × 4 条轨迹，共检查 20,160 个访问步骤。
+        self.assertEqual(checked_steps, 84 * (64 + 64 + 64 + 48))
 
 
 if __name__ == "__main__":

@@ -33,7 +33,7 @@ const close = (actual, expected) => {
 };
 
 test("核心导出与默认参数", () => {
-  for (const name of ["deriveLayout", "extractFields", "parseTrace", "metrics", "simulate"]) {
+  for (const name of ["deriveLayout", "getSetAssociativeWays", "extractFields", "parseTrace", "metrics", "simulate"]) {
     assert.equal(typeof Core[name], "function", name);
   }
   assert.deepEqual({ ...Core.DEFAULT_CONFIG }, {
@@ -49,12 +49,47 @@ test("核心导出与默认参数", () => {
 });
 
 test("向量元信息与覆盖数量", () => {
-  assert.equal(vectors.meta.validConfigCount, 64);
+  assert.equal(vectors.meta.validConfigCount, 84);
   assert.equal(vectors.meta.caseCount, vectors.cases.length);
-  assert.ok(vectors.cases.length >= 70);
+  assert.equal(vectors.cases.length, 92);
+  assert.ok(vectors.cases.length >= 90);
   for (const preset of Core.PRESETS) {
     assert.ok(vectors.cases.some((item) => item.name === "preset-" + preset.id), "缺少示例向量：" + preset.id);
   }
+});
+
+test("组相联路数候选按总块数动态给出", () => {
+  assert.deepEqual(Core.getSetAssociativeWays(1), []);
+  assert.deepEqual(Core.getSetAssociativeWays(2), []);
+  assert.deepEqual(Core.getSetAssociativeWays(4), [2]);
+  assert.deepEqual(Core.getSetAssociativeWays(8), [2, 4]);
+  assert.deepEqual(Core.getSetAssociativeWays(16), [2, 4, 8]);
+  assert.deepEqual(Core.getSetAssociativeWays(32), [2, 4, 8, 16]);
+  assert.deepEqual(Core.getSetAssociativeWays(3), []);
+});
+
+test("直接、组相联与全相联映射可由 associativity 唯一表示", () => {
+  const base = { ...Core.DEFAULT_CONFIG };
+  const direct = Core.deriveLayout({ ...base, associativity: 1 });
+  const set4 = Core.deriveLayout({ ...base, associativity: 4 });
+  const full = Core.deriveLayout({ ...base, associativity: 8 });
+  assert.equal(direct.ok, true);
+  assert.equal(direct.layout.setCount, 8);
+  assert.equal(direct.layout.associativity, 1);
+  assert.equal(set4.ok, true);
+  assert.equal(set4.layout.setCount, 2);
+  assert.equal(set4.layout.associativity, 4);
+  assert.equal(full.ok, true);
+  assert.equal(full.layout.setCount, 1);
+  assert.equal(full.layout.indexBits, 0);
+  assert.equal(full.layout.associativity, 8);
+  // 最大块数 32（128 B / 4 B 块）时，全相联就是 32 路、1 组。
+  const full32 = Core.deriveLayout({ ...base, capacityBytes: 128, blockSize: 4, associativity: 32 });
+  assert.equal(full32.ok, true);
+  assert.equal(full32.layout.blockCount, 32);
+  assert.equal(full32.layout.setCount, 1);
+  assert.equal(full32.layout.indexBits, 0);
+  assert.equal(full32.layout.associativity, 32);
 });
 
 for (const vectorCase of vectors.cases) {

@@ -27,7 +27,8 @@ from reference.cache_ref import (  # noqa: E402
 
 CAPACITIES = (32, 64, 128)
 BLOCK_SIZES = (4, 8, 16, 32)
-ASSOCIATIVITIES = (1, 2, 4)
+# 覆盖直接映射、组相联（2/4/8/16 路）与全相联（等于当前总块数）。
+ASSOCIATIVITIES = (1, 2, 4, 8, 16, 32)
 REPLACEMENTS = ("lru", "fifo")
 
 STEP_KEYS = (

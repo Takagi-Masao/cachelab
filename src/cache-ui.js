@@ -17,6 +17,7 @@
 
   const els = {
     configControls: $("config-controls"),
+    setWaysField: $("field-setWays"),
     layoutFormula: $("layout-formula"),
     layoutCounts: $("layout-counts"),
     configNotice: $("config-notice"),
@@ -63,6 +64,8 @@
 
   const state = {
     config: Object.assign({}, Core.DEFAULT_CONFIG),
+    mappingMode: "set",
+    setWays: 2,
     traceText: "",
     traceAddresses: [],
     sim: null,
@@ -74,23 +77,43 @@
     autoIntervalMs: 900
   };
 
+  const MAX_BLOCK_COUNT = Math.max.apply(null, Core.OPTIONS.capacityBytes) / Math.min.apply(null, Core.OPTIONS.blockSize);
+  const SET_WAY_CANDIDATES = Core.getSetAssociativeWays(MAX_BLOCK_COUNT);
+
   const VALUE_LABELS = {
     capacityBytes: { 32: "32 B", 64: "64 B", 128: "128 B" },
     blockSize: { 4: "4 B", 8: "8 B", 16: "16 B", 32: "32 B" },
-    associativity: { 1: "直接映射", 2: "2 路组相联", 4: "4 路组相联" },
+    mappingMode: { direct: "直接映射", full: "全相联映射", set: "组相联映射" },
+    setWays: { 2: "2 路", 4: "4 路", 8: "8 路", 16: "16 路" },
     replacement: { lru: "LRU", fifo: "FIFO" }
   };
+
+  const DIRECT_NOTE = "直接映射每组只有 1 路：此时 LRU 与 FIFO 的结果相同。";
 
   function optionTitle(key, value) {
     const numberValue = Number(value);
     if (key === "capacityBytes") { return "Cache 数据容量 " + numberValue + " B"; }
     if (key === "blockSize") { return "块大小 " + numberValue + " B"; }
-    if (key === "associativity") {
-      if (numberValue === 1) { return "直接映射（每组 1 路）"; }
-      return numberValue + " 路组相联";
+    if (key === "mappingMode") {
+      if (value === "direct") { return "直接映射：每组 1 路"; }
+      if (value === "full") { return "全相联映射：整个 Cache 只有 1 组，路数等于 Cache 总块数"; }
+      return "组相联映射：多组，每组 2 路或更多";
     }
+    if (key === "setWays") { return "组相联映射：每组 " + numberValue + " 路"; }
     if (value === "lru") { return "LRU：最近最少使用（命中会刷新顺序）"; }
     return "FIFO：先进先出（只看进入顺序）";
+  }
+
+  function blockCountFor(config) {
+    return config.capacityBytes / config.blockSize;
+  }
+
+  function chooseSetWays(blockCount, preferred) {
+    const valid = Core.getSetAssociativeWays(blockCount);
+    if (!valid.length) { return null; }
+    if (valid.indexOf(preferred) !== -1) { return preferred; }
+    const notGreater = valid.filter(function (ways) { return ways <= preferred; });
+    return notGreater.length ? notGreater[notGreater.length - 1] : valid[valid.length - 1];
   }
 
   /* ---------- 配置控件 ---------- */
@@ -99,7 +122,11 @@
     const groups = document.querySelectorAll(".seg[data-key]");
     groups.forEach(function (group) {
       const key = group.dataset.key;
-      Core.OPTIONS[key].forEach(function (value) {
+      let values;
+      if (key === "mappingMode") { values = Core.OPTIONS.mapping; }
+      else if (key === "setWays") { values = SET_WAY_CANDIDATES; }
+      else { values = Core.OPTIONS[key]; }
+      values.forEach(function (value) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "seg__btn";
@@ -115,23 +142,42 @@
   }
 
   function syncConfigControls() {
+    const blockCount = blockCountFor(state.config);
+    const validWays = Core.getSetAssociativeWays(blockCount);
+    if (els.setWaysField) {
+      els.setWaysField.hidden = validWays.length === 0;
+      els.setWaysField.classList.toggle("is-inactive", state.mappingMode !== "set");
+    }
     document.querySelectorAll(".seg[data-key]").forEach(function (group) {
       const key = group.dataset.key;
       group.querySelectorAll(".seg__btn").forEach(function (button) {
-        let value = button.dataset.value;
-        if (key !== "replacement") { value = Number(value); }
+        const rawValue = button.dataset.value;
+        let value = rawValue;
+        if (key === "capacityBytes" || key === "blockSize" || key === "setWays") { value = Number(rawValue); }
+        button.hidden = false;
         let disabled = false;
-        if (key === "associativity" || key === "capacityBytes" || key === "blockSize") {
-          const candidate = Object.assign({}, state.config);
-          candidate[key] = value;
-          if (key !== "associativity") { candidate.associativity = 1; }
-          disabled = !Core.deriveLayout(candidate).ok;
+        let active = false;
+        let unavailable = "";
+        if (key === "mappingMode") {
+          active = state.mappingMode === value;
+          disabled = value === "set" && validWays.length === 0;
+          if (disabled) { unavailable = "（当前块数不足 4，无法组成多路组相联）"; }
+        } else if (key === "setWays") {
+          active = state.mappingMode === "set" && state.setWays === value;
+          const fits = validWays.indexOf(value) !== -1;
+          disabled = state.mappingMode !== "set" || !fits;
+          button.hidden = !fits;
+          if (state.mappingMode !== "set") { unavailable = "（先选择组相联映射）"; }
+          else if (!fits) { unavailable = "（当前容量与块大小下不可用）"; }
+        } else if (key === "replacement") {
+          active = state.config.replacement === value;
+        } else {
+          active = state.config[key] === value;
         }
         button.disabled = disabled;
-        const active = state.config[key] === value;
         button.setAttribute("aria-checked", active ? "true" : "false");
-        button.tabIndex = active ? 0 : -1;
-        button.title = optionTitle(key, value) + (disabled ? "（当前容量与块大小下不可用）" : "");
+        button.tabIndex = active && !disabled && !button.hidden ? 0 : -1;
+        button.title = optionTitle(key, value) + unavailable;
       });
     });
   }
@@ -153,47 +199,104 @@
       `<span class="bit-pill bit-pill--tag">Tag ${layout.tagBits} 位</span>` + plus +
       `<span class="bit-pill bit-pill--index">Index ${layout.indexBits} 位</span>` + plus +
       `<span class="bit-pill bit-pill--offset">Offset ${layout.offsetBits} 位</span>`;
-    els.layoutCounts.innerHTML = `<strong>${layout.blockCount}</strong> 块 = <strong>${layout.setCount}</strong> 组 × <strong>${layout.associativity}</strong> 路 · 每块 <strong>${layout.blockSize} B</strong>`;
+    const modeName = state.mappingMode === "direct" ? "直接映射" : state.mappingMode === "full" ? "全相联映射" : `组相联映射 · ${layout.associativity} 路`;
+    els.layoutCounts.innerHTML = `<span class="layout-mode-name">${modeName}</span> · <strong>${layout.blockCount}</strong> 块 = <strong>${layout.setCount}</strong> 组 × <strong>${layout.associativity}</strong> 路 · 每块 <strong>${layout.blockSize} B</strong>`;
   }
 
-  function setConfigValue(key, value) {
-    if (!Core.OPTIONS[key] || Core.OPTIONS[key].indexOf(value) === -1) { return; }
-    if (state.config[key] === value) { return; }
-    const next = Object.assign({}, state.config);
-    next[key] = value;
-    let notice = "";
-
-    if (!Core.deriveLayout(next).ok && (key === "capacityBytes" || key === "blockSize")) {
-      const validWays = Core.OPTIONS.associativity.filter(function (ways) {
-        const candidate = Object.assign({}, next, { associativity: ways });
-        return Core.deriveLayout(candidate).ok;
-      });
-      let chosen = null;
-      validWays.forEach(function (ways) {
-        if (ways <= next.associativity && (chosen === null || ways > chosen)) { chosen = ways; }
-      });
-      if (chosen === null && validWays.length) { chosen = validWays[0]; }
-      if (chosen !== null && chosen !== next.associativity) {
-        notice = `这个容量与块大小放不下 ${next.associativity} 路，已自动调整为 ${chosen} 路组相联。`;
-        next.associativity = chosen;
-      }
-    }
-
-    const check = Core.deriveLayout(next);
-    if (!check.ok) { setConfigNotice(check.error); return; }
-    if (next.associativity === 1) {
-      const directNote = "直接映射每组只有 1 路：此时 LRU 与 FIFO 的结果相同。";
-      notice = notice ? notice + " " + directNote : directNote;
-    }
-    const result = Core.simulate(next, state.traceAddresses);
-    if (!result.ok) { setConfigNotice(result.error); return; }
-
+  function commitConfig(nextConfig, nextMappingMode, nextSetWays, notice) {
+    const check = Core.deriveLayout(nextConfig);
+    if (!check.ok) { setConfigNotice(check.error); return false; }
+    const result = Core.simulate(nextConfig, state.traceAddresses);
+    if (!result.ok) { setConfigNotice(result.error); return false; }
     stopAuto();
-    state.config = next;
+    state.config = nextConfig;
+    state.mappingMode = nextMappingMode;
+    state.setWays = nextSetWays;
     state.sim = result;
     state.step = 0;
     setConfigNotice(notice);
     renderAll();
+    return true;
+  }
+
+  function setConfigValue(key, value) {
+    if (key === "capacityBytes" || key === "blockSize") {
+      if (Core.OPTIONS[key].indexOf(value) === -1 || state.config[key] === value) { return; }
+      const next = Object.assign({}, state.config);
+      next[key] = value;
+      const blockCount = blockCountFor(next);
+      let mappingMode = state.mappingMode;
+      let setWays = state.setWays;
+      let notice = "";
+      if (mappingMode === "direct") {
+        next.associativity = 1;
+        notice = DIRECT_NOTE;
+      } else if (mappingMode === "full") {
+        next.associativity = blockCount;
+      } else {
+        const valid = Core.getSetAssociativeWays(blockCount);
+        if (!valid.length) {
+          mappingMode = "direct";
+          next.associativity = 1;
+          notice = `当前容量与块大小只有 ${blockCount} 个块，无法组成多路组相联，已切换为直接映射。`;
+        } else {
+          const chosen = chooseSetWays(blockCount, setWays);
+          if (chosen !== setWays) {
+            notice = `当前容量与块大小无法保持 ${setWays} 路组相联，已调整为 ${chosen} 路组相联。`;
+          }
+          setWays = chosen;
+          next.associativity = chosen;
+        }
+      }
+      if (mappingMode === "direct" && notice.indexOf("直接映射") === -1) {
+        notice = notice ? notice + " " + DIRECT_NOTE : DIRECT_NOTE;
+      }
+      commitConfig(next, mappingMode, setWays, notice);
+      return;
+    }
+    if (key === "replacement") {
+      if (state.config.replacement === value) { return; }
+      const next = Object.assign({}, state.config, { replacement: value });
+      commitConfig(next, state.mappingMode, state.setWays, state.mappingMode === "direct" ? DIRECT_NOTE : "");
+      return;
+    }
+    if (key === "mappingMode") {
+      if (state.mappingMode === value || Core.OPTIONS.mapping.indexOf(value) === -1) { return; }
+      const next = Object.assign({}, state.config);
+      const blockCount = blockCountFor(next);
+      let setWays = state.setWays;
+      let notice = "";
+      if (value === "direct") {
+        next.associativity = 1;
+        notice = DIRECT_NOTE;
+      } else if (value === "full") {
+        next.associativity = blockCount;
+        notice = blockCount === 1
+          ? "当前只有 1 个块：全相联映射与直接映射的结果相同。"
+          : "全相联映射只有 1 个组（Index 0 位）：所有块都在同一组内替换。";
+      } else if (value === "set") {
+        const valid = Core.getSetAssociativeWays(blockCount);
+        if (!valid.length) {
+          setConfigNotice(`当前只有 ${blockCount} 个块，无法组成多路组相联（至少需要 4 个块）。`);
+          return;
+        }
+        const chosen = chooseSetWays(blockCount, setWays);
+        if (chosen !== setWays) {
+          notice = `当前块数下组相联可选 ${valid.map(function (ways) { return ways + " 路"; }).join("、")}；已选择 ${chosen} 路。`;
+        }
+        setWays = chosen;
+        next.associativity = chosen;
+      }
+      commitConfig(next, value, setWays, notice);
+      return;
+    }
+    if (key === "setWays") {
+      if (state.mappingMode !== "set" || state.setWays === value) { return; }
+      const valid = Core.getSetAssociativeWays(blockCountFor(state.config));
+      if (valid.indexOf(value) === -1) { return; }
+      const next = Object.assign({}, state.config, { associativity: value });
+      commitConfig(next, "set", value, "");
+    }
   }
 
   /* ---------- 访问序列 ---------- */
@@ -413,7 +516,8 @@
     } else if (stepData.hit) {
       tone = "hit"; label = "HIT · 命中"; glyph = "✓";
       let tail = " FIFO 命中不改变进入顺序。";
-      if (layout.associativity === 1) { tail = " 直接映射每组只有 1 路，命中不改变映射状态。"; }
+      if (state.mappingMode === "direct") { tail = " 直接映射每组只有 1 路，命中不改变映射状态。"; }
+      else if (layout.associativity === 1) { tail = " 当前只有 1 路，命中不改变映射状态。"; }
       else if (layout.replacement === "lru") { tail = " LRU 已把该路移到最近使用端。"; }
       text = `Index = <strong>${stepData.index}</strong> → 第 ${stepData.index} 组；Tag <strong class="mono">${binary(stepData.tag, layout.tagBits)}</strong> 与 <strong>W${stepData.way}</strong> 的标记相同，命中。${tail}`;
     } else if (stepData.evictedTag === null) {
@@ -452,6 +556,7 @@
     const current = preview ? null : state.sim.steps[state.step - 1];
     const snapshotSets = preview ? state.sim.initialSets : current.setsAfter;
     els.cacheGrid.classList.toggle("is-single", layout.setCount === 1);
+    els.cacheGrid.classList.toggle("is-many-ways", layout.associativity >= 8);
     els.stateCaption.textContent = preview ? "冷启动 · 全部为空" : `第 ${pad(state.step, 2)} 步之后`;
     let html = "";
     snapshotSets.forEach(function (cacheSet, setIndex) {
@@ -576,7 +681,7 @@
     if (!button || button.disabled) { return; }
     const group = button.closest(".seg");
     const key = group.dataset.key;
-    const value = key === "replacement" ? button.dataset.value : Number(button.dataset.value);
+    const value = (key === "replacement" || key === "mappingMode") ? button.dataset.value : Number(button.dataset.value);
     setConfigValue(key, value);
   }
 
